@@ -1,6 +1,16 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { AlertTriangle, ExternalLink, Loader2, Play, RefreshCw, Search } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  AlertTriangle,
+  ExternalLink,
+  FolderGit2,
+  Inbox,
+  Loader2,
+  Play,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { triggerManualRun, useRepositories, useRepositoryIssues } from "../api/client";
 import { useToast } from "../components/Toast";
@@ -14,7 +24,10 @@ export function Issues() {
   const qc = useQueryClient();
   const toast = useToast();
   const { data: repos, isLoading: reposLoading } = useRepositories();
-  const readyRepos = useMemo(() => repos?.filter((repo) => repo.index_status === "READY") ?? [], [repos]);
+  const readyRepos = useMemo(
+    () => repos?.filter((repo) => repo.index_status === "READY") ?? [],
+    [repos]
+  );
   const [repoId, setRepoId] = useState("");
   const [state, setState] = useState("open");
   const [page, setPage] = useState(1);
@@ -22,7 +35,9 @@ export function Issues() {
   const [solvingIssue, setSolvingIssue] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const selectedRepo = repos?.find((repo) => repo.id === (repoId || readyRepos[0]?.id || repos?.[0]?.id));
+  const selectedRepo = repos?.find(
+    (repo) => repo.id === (repoId || readyRepos[0]?.id || repos?.[0]?.id)
+  );
   const selectedRepoId = selectedRepo?.id;
   const issues = useRepositoryIssues(selectedRepoId, { state, page, page_size: PAGE_SIZE });
 
@@ -61,12 +76,13 @@ export function Issues() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-50">Issues</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">Issues</h1>
+          <p className="mt-1 text-sm text-muted">
             Fetch GitHub issues, choose one, and launch an autonomous NeuraSWE run.
           </p>
         </div>
         <button
+          type="button"
           onClick={() => issues.refetch()}
           disabled={!selectedRepoId || issues.isFetching}
           className="btn-secondary"
@@ -77,83 +93,123 @@ export function Issues() {
       </div>
 
       {actionError && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-300" />
+        <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-300" />
           <span>{actionError}</span>
         </div>
       )}
 
       <div className="surface-card p-5">
-        <div className="grid gap-4 lg:grid-cols-[minmax(240px,1fr)_160px_minmax(240px,360px)]">
-          <label className="space-y-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Repository
-            </span>
-            <select
-              value={selectedRepoId ?? ""}
-              onChange={(event) => {
-                setRepoId(event.target.value);
-                setPage(1);
-              }}
-              className="input-dark w-full"
-            >
-              {readyRepos.map((repo) => (
-                <option key={repo.id} value={repo.id}>
-                  {repo.owner}/{repo.name}
-                </option>
-              ))}
-              {repos?.filter((repo) => repo.index_status !== "READY").map((repo) => (
-                <option key={repo.id} value={repo.id}>
-                  {repo.owner}/{repo.name} ({repo.index_status})
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="space-y-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              State
-            </span>
-            <select
-              value={state}
-              onChange={(event) => {
-                setState(event.target.value);
-                setPage(1);
-              }}
-              className="input-dark w-full"
-            >
-              <option value="open">Open</option>
-              <option value="closed">Closed</option>
-              <option value="all">All</option>
-            </select>
-          </label>
-
-          <label className="space-y-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Search current page
-            </span>
-            <div className="relative flex items-center">
-              <Search className="pointer-events-none absolute left-3 h-4 w-4 text-slate-500" />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="title, label, number"
-                className="input-dark w-full pl-9"
-              />
-            </div>
-          </label>
-        </div>
-
-        {selectedRepo && (
-          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line/70 pt-3.5 text-xs text-slate-500">
-            <span>
-              Selected: <span className="font-mono text-slate-300">{selectedRepo.owner}/{selectedRepo.name}</span>
-            </span>
-            <StatusBadge status={selectedRepo.index_status} />
-            {selectedRepo.index_status !== "READY" && (
-              <span className="text-amber-300/80">Index must be READY before solving issues.</span>
-            )}
+        {reposLoading ? (
+          <div className="grid gap-4 lg:grid-cols-[minmax(240px,1fr)_160px_minmax(240px,360px)]">
+            <div className="h-10 animate-pulse rounded-xl bg-surface2" />
+            <div className="h-10 animate-pulse rounded-xl bg-surface2" />
+            <div className="h-10 animate-pulse rounded-xl bg-surface2" />
           </div>
+        ) : !repos || repos.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-6 text-center">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface2 text-muted">
+              <FolderGit2 className="h-5 w-5" />
+            </div>
+            <p className="text-sm font-semibold text-fg">No repositories connected yet</p>
+            <p className="mt-1 max-w-sm text-xs text-muted">
+              Connect and index a GitHub repository first to browse its issues and launch runs.
+            </p>
+            <Link to="/repositories" className="btn-primary mt-4">
+              Go to Repositories
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-4 lg:grid-cols-[minmax(240px,1fr)_160px_minmax(240px,360px)]">
+              <label className="space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                  Repository
+                </span>
+                <select
+                  value={selectedRepoId ?? ""}
+                  onChange={(event) => {
+                    setRepoId(event.target.value);
+                    setPage(1);
+                  }}
+                  className="input-dark w-full"
+                >
+                  {readyRepos.map((repo) => (
+                    <option key={repo.id} value={repo.id}>
+                      {repo.owner}/{repo.name}
+                    </option>
+                  ))}
+                  {repos
+                    .filter((repo) => repo.index_status !== "READY")
+                    .map((repo) => (
+                      <option key={repo.id} value={repo.id}>
+                        {repo.owner}/{repo.name} ({repo.index_status})
+                      </option>
+                    ))}
+                </select>
+              </label>
+
+              <label className="space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                  State
+                </span>
+                <select
+                  value={state}
+                  onChange={(event) => {
+                    setState(event.target.value);
+                    setPage(1);
+                  }}
+                  className="input-dark w-full"
+                >
+                  <option value="open">Open</option>
+                  <option value="closed">Closed</option>
+                  <option value="all">All</option>
+                </select>
+              </label>
+
+              <label className="space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                  Search current page
+                </span>
+                <div className="relative flex items-center">
+                  <Search className="pointer-events-none absolute left-3 h-4 w-4 text-subtle" />
+                  <input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="title, label, number"
+                    className="input-dark w-full pl-9 pr-8"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch("")}
+                      aria-label="Clear search"
+                      className="absolute right-2.5 rounded-md p-0.5 text-muted transition hover:bg-surface2 hover:text-fg"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </label>
+            </div>
+
+            {selectedRepo && (
+              <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line/70 pt-3.5 text-xs text-muted">
+                <span>
+                  Selected:{" "}
+                  <span className="font-mono font-medium text-fg">
+                    {selectedRepo.owner}/{selectedRepo.name}
+                  </span>
+                </span>
+                <StatusBadge status={selectedRepo.index_status} />
+                {selectedRepo.index_status !== "READY" && (
+                  <span className="text-amber-700 dark:text-amber-300/90">
+                    Index must be READY before solving issues.
+                  </span>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -170,14 +226,16 @@ export function Issues() {
       {issues.data && (
         <div className="surface-card flex items-center justify-between p-4 text-sm">
           <button
+            type="button"
             onClick={() => setPage((value) => Math.max(1, value - 1))}
             disabled={page <= 1}
             className="btn-secondary"
           >
             Previous
           </button>
-          <span className="text-xs text-slate-500 tabular-nums">Page {page}</span>
+          <span className="font-mono text-xs text-muted tabular-nums">Page {page}</span>
           <button
+            type="button"
             onClick={() => setPage((value) => value + 1)}
             disabled={!issues.data.has_more}
             className="btn-secondary"
@@ -208,28 +266,41 @@ function IssuesBody({
   onSolve: (issue: GitHubIssue) => void;
 }) {
   if (reposLoading) {
-    return <div className="surface-card p-8 text-center text-sm text-slate-500">Loading repositories…</div>;
+    return (
+      <div className="space-y-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="surface-card h-28 animate-pulse" />
+        ))}
+      </div>
+    );
   }
   if (!selectedRepo) {
-    return <div className="surface-card p-8 text-center text-sm text-slate-500">Connect and index a repository first.</div>;
+    return null;
   }
   if (issuesLoading) {
     return (
-      <div className="surface-card p-10 text-center text-sm text-slate-500">
-        <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-blue-300" />
+      <div className="surface-card flex flex-col items-center justify-center gap-2.5 p-12 text-center text-sm text-muted">
+        <Loader2 className="h-5 w-5 animate-spin text-indigo-600 dark:text-indigo-300" />
         Fetching GitHub issues…
       </div>
     );
   }
   if (issuesError) {
     return (
-      <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-5 text-sm text-rose-200">
-        Could not fetch GitHub issues. Check <code className="font-mono">GITHUB_PAT</code>, repository access, or GitHub rate limits.
+      <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-5 text-sm text-rose-700 dark:text-rose-200">
+        Could not fetch GitHub issues. Check <code className="font-mono">GITHUB_PAT</code>,
+        repository access, or GitHub rate limits.
       </div>
     );
   }
   if (issues.length === 0) {
-    return <div className="surface-card p-10 text-center text-sm text-slate-500">No matching issues found.</div>;
+    return (
+      <div className="surface-card flex flex-col items-center justify-center gap-2 p-12 text-center">
+        <Inbox className="h-5 w-5 text-subtle" />
+        <p className="text-sm font-medium text-fg2">No matching issues found</p>
+        <p className="text-xs text-muted">Try changing the state filter or search query.</p>
+      </div>
+    );
   }
 
   return (
@@ -239,17 +310,25 @@ function IssuesBody({
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0 flex-1">
               <div className="mb-2 flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-line bg-panel2 px-2 py-0.5 font-mono text-xs text-slate-300">
+                <span className="rounded-md border border-line bg-code px-2 py-0.5 font-mono text-xs font-medium text-fg2">
                   #{issue.number}
                 </span>
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-400">
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                    issue.state === "open"
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : "border-line bg-surface2 text-muted"
+                  }`}
+                >
                   {issue.state}
                 </span>
-                {issue.author && <span className="text-xs text-slate-500">by {issue.author}</span>}
+                {issue.author && <span className="text-xs text-muted">by {issue.author}</span>}
               </div>
-              <h2 className="break-words text-base font-semibold text-slate-100">{issue.title}</h2>
+              <h2 className="break-words text-[15px] font-semibold leading-snug text-fg">
+                {issue.title}
+              </h2>
               {issue.body && (
-                <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-400">
+                <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">
                   {issue.body}
                 </p>
               )}
@@ -258,8 +337,14 @@ function IssuesBody({
                   {issue.labels.map((label) => (
                     <span
                       key={label.name}
-                      className="rounded-full border border-line bg-ink/50 px-2.5 py-0.5 text-[11px] text-slate-300"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface2/80 px-2.5 py-0.5 text-[11px] font-medium text-fg2"
                     >
+                      {label.color && (
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: `#${label.color.replace(/^#/, "")}` }}
+                        />
+                      )}
                       {label.name}
                     </span>
                   ))}
@@ -277,6 +362,7 @@ function IssuesBody({
                 GitHub
               </a>
               <button
+                type="button"
                 onClick={() => onSolve(issue)}
                 disabled={selectedRepo.index_status !== "READY" || solvingIssue === issue.number}
                 className="btn-success"

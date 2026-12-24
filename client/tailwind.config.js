@@ -1,24 +1,39 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: "class",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        ink: "#090c12",
-        panel: "#0f141f",
-        panel2: "#151c2a",
-        line: "#1f293b",
-        think: "#3b82f6",
-        act: "#10b981",
-        observe: "#94a3b8",
+        canvas: "rgb(var(--bg-canvas) / <alpha-value>)",
+        surface: "rgb(var(--bg-surface) / <alpha-value>)",
+        surface2: "rgb(var(--bg-surface-2) / <alpha-value>)",
+        surface3: "rgb(var(--bg-surface-3) / <alpha-value>)",
+        code: "rgb(var(--bg-code) / <alpha-value>)",
+        line: "rgb(var(--border-line) / <alpha-value>)",
+        lineStrong: "rgb(var(--border-strong) / <alpha-value>)",
+        fg: "rgb(var(--text-primary) / <alpha-value>)",
+        fg2: "rgb(var(--text-secondary) / <alpha-value>)",
+        muted: "rgb(var(--text-muted) / <alpha-value>)",
+        subtle: "rgb(var(--text-subtle) / <alpha-value>)",
+        accent: "rgb(var(--accent) / <alpha-value>)",
+        accentFg: "rgb(var(--accent-fg) / <alpha-value>)",
+        // Semantic aliases preserved for compatibility across existing utilities
+        ink: "rgb(var(--bg-canvas) / <alpha-value>)",
+        panel: "rgb(var(--bg-surface) / <alpha-value>)",
+        panel2: "rgb(var(--bg-surface-2) / <alpha-value>)",
+        think: "rgb(var(--accent) / <alpha-value>)",
+        act: "rgb(var(--success) / <alpha-value>)",
+        observe: "rgb(var(--text-muted) / <alpha-value>)",
       },
       fontFamily: {
         sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
         mono: ["JetBrains Mono", "Menlo", "ui-monospace", "monospace"],
       },
       boxShadow: {
-        panel: "0 1px 0 0 rgba(255,255,255,0.03) inset, 0 8px 30px -12px rgba(0,0,0,0.45)",
-        glow: "0 0 0 1px rgba(59,130,246,0.28), 0 8px 24px -10px rgba(59,130,246,0.35)",
+        panel: "var(--shadow-panel)",
+        elevated: "var(--shadow-elevated)",
+        glow: "var(--shadow-focus)",
       },
     },
   },

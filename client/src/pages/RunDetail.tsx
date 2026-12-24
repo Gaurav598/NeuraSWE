@@ -88,8 +88,8 @@ export function RunDetail() {
   if (isLoading || !run) {
     return (
       <div className="space-y-4">
-        <div className="h-5 w-28 animate-pulse rounded bg-panel2" />
-        <div className="surface-card h-36 animate-pulse" />
+        <div className="h-5 w-28 animate-pulse rounded bg-surface2" />
+        <div className="surface-card h-40 animate-pulse" />
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.95fr)]">
           <div className="surface-card h-72 animate-pulse" />
           <div className="surface-card h-72 animate-pulse" />
@@ -122,151 +122,169 @@ export function RunDetail() {
       ? run.external_issue_key
       : `Issue #${run.issue_number}`;
 
+  const statusBarClass =
+    displayStatus === "SOLVED"
+      ? "bg-emerald-500"
+      : displayStatus === "FAILED"
+        ? "bg-rose-500"
+        : displayStatus === "TIMEOUT"
+          ? "bg-amber-500"
+          : "bg-indigo-500";
+
   return (
     <div className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/runs"
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 transition hover:text-slate-100"
+          className="inline-flex items-center gap-2 text-sm font-medium text-muted transition hover:text-fg"
         >
           <ArrowLeft className="h-4 w-4" /> Back to runs
         </Link>
         {isLive && (
-          <span className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-200">
-            <Radio className={`h-3.5 w-3.5 ${connected ? "text-emerald-400" : "text-slate-500"}`} />
+          <span className="inline-flex items-center gap-2 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-700 dark:text-indigo-200">
+            <Radio
+              className={`h-3.5 w-3.5 ${connected ? "text-emerald-500 dark:text-emerald-400" : "text-muted"}`}
+            />
             {connected ? "Live stream connected" : "Connecting stream…"}
           </span>
         )}
       </div>
 
       {actionError && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-300" />
+        <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-300" />
           <span>{actionError}</span>
         </div>
       )}
 
-      {/* Hero header */}
-      <div className="surface-card p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <StatusBadge status={displayStatus} />
-              <span className="rounded-full border border-line bg-panel2 px-2.5 py-0.5 font-mono text-xs text-slate-300">
-                {issueLabel}
-              </span>
-              <span className="rounded-full border border-line/70 bg-ink/50 px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                {run.source === "jira" ? "Jira" : "GitHub"}
-              </span>
+      {/* Hero header with semantic status accent bar */}
+      <div className="surface-card relative overflow-hidden">
+        <div className={`h-[3px] w-full ${statusBarClass}`} />
+        <div className="p-6">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={displayStatus} />
+                <span className="rounded-full border border-line bg-surface2 px-2.5 py-0.5 font-mono text-xs font-medium text-fg2">
+                  {issueLabel}
+                </span>
+                <span className="rounded-full border border-line bg-code px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-muted">
+                  {run.source === "jira" ? "Jira" : "GitHub"}
+                </span>
+              </div>
+              <h1 className="break-words text-xl font-semibold tracking-tight text-fg sm:text-2xl">
+                {run.issue_title}
+              </h1>
             </div>
-            <h1 className="break-words text-xl font-semibold tracking-tight text-slate-50 sm:text-2xl">
-              {run.issue_title}
-            </h1>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {run.external_issue_url && (
+                <a
+                  href={run.external_issue_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-secondary"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" /> Source issue
+                </a>
+              )}
+              {run.pr_url && (
+                <a
+                  href={run.pr_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-success"
+                >
+                  <GitPullRequest className="h-3.5 w-3.5" /> View PR #{run.pr_number}
+                </a>
+              )}
+              {isLive ? (
+                <button
+                  type="button"
+                  disabled={!id || stop.isPending}
+                  onClick={async () => {
+                    if (!id) return;
+                    const ok = await confirm({
+                      title: "Stop this run?",
+                      description:
+                        "The agent loop and sandbox for this issue will be stopped immediately.",
+                      target: `${issueLabel} · ${run.issue_title}`,
+                      confirmLabel: "Stop run",
+                      cancelLabel: "Keep running",
+                      tone: "warning",
+                    });
+                    if (!ok) return;
+                    setActionError(null);
+                    stop.mutate(id);
+                  }}
+                  className="btn-danger"
+                >
+                  <Square className="h-3.5 w-3.5" />
+                  {stop.isPending ? "Stopping…" : "Stop run"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!id || deleteCurrent.isPending}
+                  onClick={async () => {
+                    if (!id) return;
+                    const ok = await confirm({
+                      title: "Delete this run?",
+                      description:
+                        "This run and its full reasoning trace will be permanently removed.",
+                      target: `${issueLabel} · ${run.issue_title}`,
+                      confirmLabel: "Delete run",
+                      tone: "danger",
+                    });
+                    if (!ok) return;
+                    setActionError(null);
+                    deleteCurrent.mutate(id);
+                  }}
+                  className="btn-secondary hover:border-rose-500/40 hover:text-rose-700 dark:hover:text-rose-200"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {deleteCurrent.isPending ? "Deleting…" : "Delete"}
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {run.external_issue_url && (
-              <a
-                href={run.external_issue_url}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-secondary"
-              >
-                <ExternalLink className="h-3.5 w-3.5" /> Source issue
-              </a>
-            )}
-            {run.pr_url && (
-              <a
-                href={run.pr_url}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-success"
-              >
-                <GitPullRequest className="h-3.5 w-3.5" /> View PR #{run.pr_number}
-              </a>
-            )}
-            {isLive ? (
-              <button
-                disabled={!id || stop.isPending}
-                onClick={async () => {
-                  if (!id) return;
-                  const ok = await confirm({
-                    title: "Stop this run?",
-                    description:
-                      "The agent loop and sandbox for this issue will be stopped immediately.",
-                    target: `${issueLabel} · ${run.issue_title}`,
-                    confirmLabel: "Stop run",
-                    cancelLabel: "Keep running",
-                    tone: "warning",
-                  });
-                  if (!ok) return;
-                  setActionError(null);
-                  stop.mutate(id);
-                }}
-                className="btn-danger"
-              >
-                <Square className="h-3.5 w-3.5" />
-                {stop.isPending ? "Stopping…" : "Stop run"}
-              </button>
-            ) : (
-              <button
-                disabled={!id || deleteCurrent.isPending}
-                onClick={async () => {
-                  if (!id) return;
-                  const ok = await confirm({
-                    title: "Delete this run?",
-                    description:
-                      "This run and its full reasoning trace will be permanently removed.",
-                    target: `${issueLabel} · ${run.issue_title}`,
-                    confirmLabel: "Delete run",
-                    tone: "danger",
-                  });
-                  if (!ok) return;
-                  setActionError(null);
-                  deleteCurrent.mutate(id);
-                }}
-                className="btn-secondary hover:border-rose-500/40 hover:text-rose-200"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                {deleteCurrent.isPending ? "Deleting…" : "Delete"}
-              </button>
-            )}
+          {/* Metric strip */}
+          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-line/70 pt-5 sm:grid-cols-3 lg:grid-cols-5">
+            <MetaChip
+              icon={<Cpu className="h-3.5 w-3.5" />}
+              label="Model"
+              value={run.model || "—"}
+              mono
+            />
+            <MetaChip
+              icon={<Footprints className="h-3.5 w-3.5" />}
+              label="Steps"
+              value={String(visibleStepCount)}
+            />
+            <MetaChip
+              icon={<Clock className="h-3.5 w-3.5" />}
+              label="Duration"
+              value={displayDuration}
+              live={isLive}
+            />
+            <MetaChip
+              icon={<FlaskConical className="h-3.5 w-3.5" />}
+              label="Baseline tests"
+              value={formatTests(run.baseline_tests)}
+              tone={testTone(run.baseline_tests)}
+            />
+            <MetaChip
+              icon={<FlaskConical className="h-3.5 w-3.5" />}
+              label="Final tests"
+              value={formatTests(run.final_tests)}
+              tone={testTone(run.final_tests)}
+            />
           </div>
-        </div>
-
-        {/* Metric strip */}
-        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-line/70 pt-5 sm:grid-cols-3 lg:grid-cols-5">
-          <MetaChip
-            icon={<Cpu className="h-3.5 w-3.5" />}
-            label="Model"
-            value={run.model || "—"}
-            mono
-          />
-          <MetaChip
-            icon={<Footprints className="h-3.5 w-3.5" />}
-            label="Steps"
-            value={String(visibleStepCount)}
-          />
-          <MetaChip
-            icon={<Clock className="h-3.5 w-3.5" />}
-            label="Duration"
-            value={displayDuration}
-            live={isLive}
-          />
-          <MetaChip
-            icon={<FlaskConical className="h-3.5 w-3.5" />}
-            label="Baseline tests"
-            value={formatTests(run.baseline_tests)}
-          />
-          <MetaChip
-            icon={<FlaskConical className="h-3.5 w-3.5" />}
-            label="Final tests"
-            value={formatTests(run.final_tests)}
-          />
         </div>
       </div>
 
-      {/* Main balanced 2-column workspace (never squishes the center!) */}
+      {/* Main balanced 2-column workspace */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.95fr)]">
         {/* Primary column: Agent Activity + Reasoning Trace */}
         <div className="min-w-0 space-y-6">
@@ -280,12 +298,12 @@ export function RunDetail() {
           <div className="surface-card p-5">
             <div className="mb-4 flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-semibold text-slate-100">Reasoning trace</h3>
-                <p className="text-[11px] text-slate-500">
+                <h3 className="text-sm font-semibold text-fg">Reasoning trace</h3>
+                <p className="text-[11px] text-muted">
                   Step-by-step THINK → ACT → OBSERVE trajectory
                 </p>
               </div>
-              <span className="rounded-full border border-line bg-panel2/80 px-2.5 py-0.5 text-[11px] font-medium text-slate-400 tabular-nums">
+              <span className="rounded-full border border-line bg-surface2 px-2.5 py-0.5 font-mono text-[11px] font-medium text-fg2 tabular-nums">
                 {visibleStepCount} {visibleStepCount === 1 ? "step" : "steps"}
               </span>
             </div>
@@ -293,15 +311,15 @@ export function RunDetail() {
           </div>
         </div>
 
-        {/* Secondary column: Issue Brief + Error + Files + Diff */}
+        {/* Secondary column: Error + Issue Brief + Files + Diff */}
         <div className="min-w-0 space-y-6 xl:sticky xl:top-6 xl:self-start">
           {run.error_message && (
-            <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-5">
-              <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-rose-200">
-                <AlertTriangle className="h-4 w-4 text-rose-300" />
+            <div className="rounded-2xl border border-rose-500/30 bg-rose-500/[0.07] p-5 dark:border-rose-500/35 dark:bg-rose-500/10">
+              <div className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-rose-700 dark:text-rose-200">
+                <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-300" />
                 Failure reason
               </div>
-              <div className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-ink/50 p-3 font-mono text-xs leading-relaxed text-rose-100/90">
+              <div className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-rose-500/20 bg-surface/80 p-3 font-mono text-xs leading-relaxed text-rose-900 dark:bg-code/80 dark:text-rose-100/90">
                 {run.error_message}
               </div>
             </div>
@@ -309,11 +327,11 @@ export function RunDetail() {
 
           {run.issue_body && (
             <div className="surface-card p-5">
-              <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-100">
-                <GitBranch className="h-4 w-4 text-slate-400" />
+              <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-fg">
+                <GitBranch className="h-4 w-4 text-muted" />
                 Issue description
               </div>
-              <div className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line/70 bg-ink/50 p-3.5 text-xs leading-relaxed text-slate-300">
+              <div className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-code p-3.5 text-xs leading-relaxed text-fg2">
                 {run.issue_body}
               </div>
             </div>
@@ -321,11 +339,11 @@ export function RunDetail() {
 
           <div className="surface-card p-5">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-                <FileCode2 className="h-4 w-4 text-slate-400" />
+              <div className="flex items-center gap-2 text-sm font-semibold text-fg">
+                <FileCode2 className="h-4 w-4 text-muted" />
                 Files touched
               </div>
-              <span className="rounded-full border border-line bg-panel2/80 px-2 py-0.5 text-[11px] font-medium text-slate-400 tabular-nums">
+              <span className="rounded-full border border-line bg-surface2 px-2 py-0.5 font-mono text-[11px] font-medium text-fg2 tabular-nums">
                 {touchedFiles.length}
               </span>
             </div>
@@ -333,7 +351,7 @@ export function RunDetail() {
           </div>
 
           <div className="surface-card p-5">
-            <h3 className="mb-3 text-sm font-semibold text-slate-100">Diff</h3>
+            <h3 className="mb-3 text-sm font-semibold text-fg">Diff</h3>
             <DiffViewer diff={diff} />
           </div>
         </div>
@@ -348,30 +366,51 @@ function MetaChip({
   value,
   mono,
   live,
+  tone,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
   mono?: boolean;
   live?: boolean;
+  tone?: "success" | "danger" | "neutral";
 }) {
+  const valueTone = live
+    ? "text-indigo-600 dark:text-indigo-300"
+    : tone === "success"
+      ? "text-emerald-700 dark:text-emerald-300"
+      : tone === "danger"
+        ? "text-rose-700 dark:text-rose-300"
+        : "text-fg";
+
   return (
-    <div className="min-w-0 rounded-xl border border-line/70 bg-ink/50 px-3.5 py-2.5">
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+    <div className="min-w-0 rounded-xl border border-line/80 bg-code/80 px-3.5 py-2.5">
+      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
         {icon}
         <span className="truncate">{label}</span>
       </div>
       <div
-        className={`mt-1 flex items-center gap-1.5 truncate text-xs font-medium tabular-nums ${
-          live ? "text-blue-300" : "text-slate-200"
-        } ${mono ? "font-mono" : ""}`}
+        className={`mt-1 flex items-center gap-1.5 truncate text-xs font-semibold tabular-nums ${valueTone} ${
+          mono ? "font-mono" : ""
+        }`}
         title={value}
       >
-        {live && <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-blue-400" />}
+        {live && (
+          <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-indigo-500 dark:bg-indigo-400" />
+        )}
         <span className="truncate">{value}</span>
       </div>
     </div>
   );
+}
+
+function testTone(data: Record<string, any> | null): "success" | "danger" | "neutral" {
+  if (!data || Object.keys(data).length === 0) return "neutral";
+  if (typeof data.failed === "number" && data.failed > 0) return "danger";
+  if (typeof data.passed === "number" && data.passed > 0 && (data.failed ?? 0) === 0) {
+    return "success";
+  }
+  return "neutral";
 }
 
 function formatTests(data: Record<string, any> | null): string {
