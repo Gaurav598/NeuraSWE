@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: neuraswe
       POSTGRES_DB: neuraswe
     ports:
-      - "5432:5432"
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -23,12 +23,13 @@ services:
   chromadb:
     image: chromadb/chroma:0.4.24
     ports:
-      - "8000:8000"
+      - "${CHROMA_HOST_PORT:-8000}:8000"
     volumes:
       - chromadata:/chroma/chroma
 
   ollama:
     image: ollama/ollama:latest
+    profiles: ["docker-ollama"]
     ports:
       - "11434:11434"
     volumes:
@@ -55,14 +56,15 @@ services:
       LLM_MODEL: ${LLM_MODEL:-llama-3.3-70b-versatile}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
       LLM_TIMEOUT_S: ${LLM_TIMEOUT_S:-180}
-      OLLAMA_URL: http://ollama:11434
-      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-deepseek-coder-v2:16b}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen2.5-coder:7b}
       OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
       OLLAMA_EMBED_CONCURRENCY: ${OLLAMA_EMBED_CONCURRENCY:-1}
       OLLAMA_TIMEOUT_S: ${OLLAMA_TIMEOUT_S:-180}
       CHROMA_URL: http://chromadb:8000
       CORS_ORIGINS: http://localhost:5173
       GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_PRIVATE_KEY_PATH: ${GITHUB_PRIVATE_KEY_PATH:-}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
       GITHUB_PAT: ${GITHUB_PAT:-}
       GITHUB_DEFAULT_BASE_BRANCH: ${GITHUB_DEFAULT_BASE_BRANCH:-main}
@@ -72,6 +74,8 @@ services:
       SANDBOX_WORKDIR: ${SANDBOX_WORKDIR:-/workspace}
       SANDBOX_USE_LOCAL: ${SANDBOX_USE_LOCAL:-false}
       NODE_ENV: production
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
@@ -81,6 +85,8 @@ services:
         condition: service_started
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock  # sibling sandbox containers
+      # If using GitHub App auth, mount your private key file read-only:
+      # - ./github-private-key.pem:/secrets/github-private-key.pem:ro
     command: >
       sh -c "alembic upgrade head &&
              uvicorn app.main:app --host 0.0.0.0 --port 3001"
@@ -103,13 +109,14 @@ services:
       LLM_MODEL: ${LLM_MODEL:-llama-3.3-70b-versatile}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
       LLM_TIMEOUT_S: ${LLM_TIMEOUT_S:-180}
-      OLLAMA_URL: http://ollama:11434
-      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-deepseek-coder-v2:16b}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen2.5-coder:7b}
       OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
       OLLAMA_EMBED_CONCURRENCY: ${OLLAMA_EMBED_CONCURRENCY:-1}
       OLLAMA_TIMEOUT_S: ${OLLAMA_TIMEOUT_S:-180}
       CHROMA_URL: http://chromadb:8000
       GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_PRIVATE_KEY_PATH: ${GITHUB_PRIVATE_KEY_PATH:-}
       GITHUB_PAT: ${GITHUB_PAT:-}
       GITHUB_DEFAULT_BASE_BRANCH: ${GITHUB_DEFAULT_BASE_BRANCH:-main}
       SANDBOX_IMAGE: ${SANDBOX_IMAGE:-neuraswe-sandbox:latest}
@@ -118,11 +125,15 @@ services:
       SANDBOX_WORKDIR: ${SANDBOX_WORKDIR:-/workspace}
       SANDBOX_USE_LOCAL: ${SANDBOX_USE_LOCAL:-false}
       NODE_ENV: production
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - server
       - redis
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      # If using GitHub App auth, mount your private key file read-only:
+      # - ./github-private-key.pem:/secrets/github-private-key.pem:ro
     command: arq app.queue.worker.WorkerSettings
 
   client:

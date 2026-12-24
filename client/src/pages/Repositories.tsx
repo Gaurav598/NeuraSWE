@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Plus, FolderGit2 } from "lucide-react";
 import { useRepositories, connectRepository, reindexRepository, triggerManualRun } from "../api/client";
@@ -10,23 +11,43 @@ export function Repositories() {
   const [owner, setOwner] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   async function connect() {
-    if (!owner || !name) return;
+    if (!owner.trim() || !name.trim()) return;
     setBusy(true);
+    setActionError(null);
     try {
       await connectRepository(owner.trim(), name.trim());
       setOwner("");
       setName("");
       qc.invalidateQueries({ queryKey: ["repositories"] });
+    } catch (error: any) {
+      setActionError(error?.response?.data?.detail || "Unable to connect repository.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function reindex(repoId: string) {
+    setActionError(null);
+    try {
+      await reindexRepository(repoId);
+      qc.invalidateQueries({ queryKey: ["repositories"] });
+    } catch (error: any) {
+      setActionError(error?.response?.data?.detail || "Unable to start re-indexing.");
     }
   }
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold text-slate-100">Repositories</h1>
+
+      {actionError && (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+          {actionError}
+        </div>
+      )}
 
       <div className="rounded-xl border border-line bg-panel p-5">
         <h3 className="mb-3 text-sm font-medium text-slate-300">Connect a repository</h3>
@@ -71,12 +92,12 @@ export function Repositories() {
             <div className="flex items-center gap-3">
               <StatusBadge status={r.index_status} />
               <button
-                onClick={() => reindexRepository(r.id)}
+                onClick={() => reindex(r.id)}
                 className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs text-slate-300 hover:bg-panel2"
               >
                 <RefreshCw className="h-3.5 w-3.5" /> Re-index
               </button>
-              <ManualTrigger repoId={r.id} />
+              <ManualTrigger repoId={r.id} onError={setActionError} />
             </div>
           </div>
         ))}
@@ -90,21 +111,47 @@ export function Repositories() {
   );
 }
 
-function ManualTrigger({ repoId }: { repoId: string }) {
+function ManualTrigger({ repoId, onError }: { repoId: string; onError: (msg: string | null) => void }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
   const [num, setNum] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function trigger() {
+    const parsed = Number.parseInt(num.trim(), 10);
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+      onError("Enter a valid positive GitHub issue number.");
+      return;
+    }
+    setBusy(true);
+    onError(null);
+    try {
+      const run = await triggerManualRun(repoId, parsed);
+      qc.invalidateQueries({ queryKey: ["runs"] });
+      setNum("");
+      if (run?.id) navigate(`/runs/${run.id}`);
+    } catch (error: any) {
+      onError(error?.response?.data?.detail || "Unable to trigger manual run.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="flex items-center gap-2">
       <input
         value={num}
         onChange={(e) => setNum(e.target.value)}
         placeholder="issue #"
+        inputMode="numeric"
         className="w-20 rounded-lg border border-line bg-ink px-2 py-1.5 text-xs text-slate-200"
       />
       <button
-        onClick={() => num && triggerManualRun(repoId, parseInt(num, 10))}
-        className="rounded-lg bg-green-500/15 px-3 py-1.5 text-xs text-green-300"
+        onClick={trigger}
+        disabled={busy}
+        className="rounded-lg bg-green-500/15 px-3 py-1.5 text-xs text-green-300 disabled:opacity-50"
       >
-        Run
+        {busy ? "Starting…" : "Run"}
       </button>
     </div>
   );

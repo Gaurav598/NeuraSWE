@@ -89,6 +89,7 @@ class OllamaChat:
     def __init__(self, model: str | None = None, base_url: str | None = None) -> None:
         self.model = model or settings.ollama_chat_model
         self.base_url = (base_url or settings.ollama_url).rstrip("/")
+        self.last_model: str = self.model
 
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, max=10))
     async def chat(
@@ -166,6 +167,7 @@ class OpenAICompatibleChat:
         self.api_keys = keys
         self.name = name
         self.model = model or settings.llm_model
+        self.last_model: str = self.model
         self.base_url = (base_url or settings.llm_base_url).rstrip("/")
         self.timeout = timeout or settings.llm_timeout_s
         self.transport = transport
@@ -194,13 +196,18 @@ class OpenAICompatibleChat:
         temperature: float = 0.1,
         max_tokens: int = 1024,
     ) -> str:
+        # Align the trailing format instruction with JSON mode.
+        aligned_user = user.replace(
+            "Respond with exactly one THOUGHT line and one ACTION line (JSON).",
+            'Respond with ONLY one valid JSON object: {"thought":"reasoning","action":{"tool":"tool_name","args":{}}}.',
+        )
         return await self._chat(
             system=(
                 system
                 + "\n\nFor this request, return ONLY one valid JSON object in this shape: "
                 '{"thought":"reasoning","action":{"tool":"tool_name","args":{}}}.'
             ),
-            user=user,
+            user=aligned_user,
             temperature=temperature,
             max_tokens=max_tokens,
             json_mode=True,
@@ -296,6 +303,7 @@ class FallbackChatClient:
             raise ValueError("FallbackChatClient requires at least one provider")
         self._clients = clients
         self._cooldown: dict[str, float] = {}
+        self.last_model: str | None = None
 
     async def chat(self, *args, **kwargs) -> str:
         return await self._run("chat", *args, **kwargs)
@@ -314,6 +322,7 @@ class FallbackChatClient:
         for name, client in ordered:
             try:
                 result = await getattr(client, method)(*args, **kwargs)
+                self.last_model = getattr(client, "last_model", None) or getattr(client, "model", None) or name
                 if len(self._clients) > 1 and (name, client) != self._clients[0]:
                     log.info("llm_fallback_served", provider=name)
                 return result
@@ -371,6 +380,7 @@ class HedgedChatClient:
             raise ValueError("HedgedChatClient requires at least one provider")
         self._clients = clients
         self._grace_s = max(0.0, grace_s)
+        self.last_model: str | None = None
 
     async def chat(self, *args, **kwargs) -> str:
         return await self._race(validate=True, *args, **kwargs)
@@ -388,12 +398,22 @@ class HedgedChatClient:
 
         pending = set(tasks.keys())
         first_any: str | None = None
+        first_any_model: str | None = None
+        grace_deadline: float | None = None
         errors: list[str] = []
         try:
             while pending:
+                wait_timeout: float | None = None
+                if grace_deadline is not None:
+                    wait_timeout = max(0.0, grace_deadline - time.monotonic())
+                    if wait_timeout == 0.0:
+                        break
                 done, pending = await asyncio.wait(
-                    pending, return_when=asyncio.FIRST_COMPLETED
+                    pending, timeout=wait_timeout, return_when=asyncio.FIRST_COMPLETED
                 )
+                if not done:
+                    # Grace window expired before any valid response arrived.
+                    break
                 for task in done:
                     name = tasks[task]
                     try:
@@ -404,12 +424,22 @@ class HedgedChatClient:
                         errors.append(f"{name}: {exc}")
                         log.warning("llm_race_provider_failed", provider=name, error=str(exc))
                         continue
+                    racer_client = dict(self._clients).get(name)
+                    racer_model = (
+                        getattr(racer_client, "last_model", None)
+                        or getattr(racer_client, "model", None)
+                        or name
+                    )
                     if first_any is None:
                         first_any = result
+                        first_any_model = racer_model
                     if not validate or _is_valid_action(result):
+                        self.last_model = racer_model
                         log.info("llm_race_won", provider=name, validated=validate)
                         return result
-                    # Valid-but-not-yet: keep waiting for a better one.
+                    # Valid-but-not-yet: keep waiting (bounded by grace_s if configured).
+                    if self._grace_s > 0 and grace_deadline is None:
+                        grace_deadline = time.monotonic() + self._grace_s
                     log.info("llm_race_invalid_response", provider=name)
         finally:
             for task in pending:
@@ -418,6 +448,7 @@ class HedgedChatClient:
                 await asyncio.gather(*pending, return_exceptions=True)
 
         if first_any is not None:
+            self.last_model = first_any_model
             log.info("llm_race_fallback_to_first_any")
             return first_any
         raise RuntimeError("All racing LLM providers failed: " + " | ".join(errors))

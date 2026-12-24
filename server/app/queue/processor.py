@@ -120,7 +120,7 @@ async def process_run(run_id: str, *, indexer: IndexOrchestrator | None = None) 
                     total_steps=len(run.steps),
                     duration_ms=int((time.time() - started) * 1000),
                     error_message=error_message,
-                    model=settings.agent_model_name,
+                    model=str(getattr(runtime.llm, "last_model", None) or settings.agent_model_name),
                 )
                 await session.commit()
         await emit_run_event(run_id, "run:complete", {"status": RunStatus.FAILED.value, "pr_url": None})
@@ -177,7 +177,7 @@ async def process_run(run_id: str, *, indexer: IndexOrchestrator | None = None) 
                 error_message=_final_error_message(result.error_message, pr_error),
                 pr_number=pr_number,
                 pr_url=pr_url,
-                model=settings.agent_model_name,
+                model=result.model_used or settings.agent_model_name,
             )
             await session.commit()
         else:
@@ -258,7 +258,7 @@ async def _open_pr(gh, owner, name, run_id, issue, result):  # type: ignore[no-u
         status=result.status,
         baseline_tests=result.baseline_tests,
         final_tests=result.final_tests,
-        model=settings.agent_model_name,
+        model=result.model_used or settings.agent_model_name,
         duration_ms=result.duration_ms,
         dashboard_url=settings.cors_origin_list[0] if settings.cors_origin_list else "",
         run_id=run_id,

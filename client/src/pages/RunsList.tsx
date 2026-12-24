@@ -129,9 +129,9 @@ export function RunsList() {
                   <Link
                     to={`/runs/${r.id}`}
                     className="block truncate text-slate-200 hover:text-blue-300"
-                    title={`#${r.issue_number} · ${r.issue_title}`}
+                    title={`${r.source === "jira" && r.external_issue_key ? r.external_issue_key : `#${r.issue_number}`} · ${r.issue_title}`}
                   >
-                    #{r.issue_number} · {r.issue_title || "Untitled issue"}
+                    {r.source === "jira" && r.external_issue_key ? r.external_issue_key : `#${r.issue_number}`} · {r.issue_title || "Untitled issue"}
                   </Link>
                   <div className="mt-1 truncate text-xs text-slate-600">{r.model || "No model recorded"}</div>
                 </td>
@@ -144,7 +144,7 @@ export function RunsList() {
                 </td>
                 <td className="px-5 py-3 text-slate-400">
                   {r.pr_url ? (
-                    <a href={r.pr_url} target="_blank" className="text-blue-300">
+                    <a href={r.pr_url} target="_blank" rel="noreferrer" className="text-blue-300">
                       #{r.pr_number}
                     </a>
                   ) : (

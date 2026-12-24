@@ -28,6 +28,22 @@ async def lifespan(app: FastAPI):
             await init_models()
         except Exception as exc:
             log.warning("init_models_skipped", error=str(exc))
+    # Recover repos left stuck in INDEXING after an unexpected restart.
+    try:
+        from sqlalchemy import update
+
+        from app.db.base import SessionLocal
+        from app.db.models import IndexStatus, Repository
+
+        async with SessionLocal() as session:
+            await session.execute(
+                update(Repository)
+                .where(Repository.index_status == IndexStatus.INDEXING)
+                .values(index_status=IndexStatus.PENDING)
+            )
+            await session.commit()
+    except Exception as exc:
+        log.warning("index_recovery_skipped", error=str(exc))
     yield
     log.info("neuraswe_shutdown")
 

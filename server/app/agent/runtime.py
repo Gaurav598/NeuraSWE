@@ -48,6 +48,7 @@ class AgentResult:
     error_message: str | None = None
     branch: str = ""
     duration_ms: int = 0
+    model_used: str = ""
 
 
 # Callback signature for streaming step lifecycle events.
@@ -281,6 +282,7 @@ class AgentRuntime:
             error_message=error,
             branch=branch,
             duration_ms=int((time.time() - started) * 1000),
+            model_used=str(getattr(self.llm, "last_model", None) or settings.agent_model_name),
         )
 
     async def _emit(self, cb: StepCallback | None, payload: dict[str, Any]) -> None:

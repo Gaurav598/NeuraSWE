@@ -8,7 +8,7 @@ export function Analytics() {
   const { data: stats, isLoading } = useStats();
   if (isLoading || !stats) return <div className="text-slate-500">Loading analytics…</div>;
 
-  const minutesSaved = Math.round((stats.solved * 45) / 60); // ~45 min/issue assumption
+  const hoursSaved = Math.round((stats.solved * 45) / 60); // ~45 min/issue assumption
 
   return (
     <div className="space-y-6">
@@ -17,7 +17,7 @@ export function Analytics() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatsCard label="Issues solved" value={stats.solved} />
         <StatsCard label="Success rate" value={`${Math.round(stats.success_rate * 100)}%`} />
-        <StatsCard label="Est. engineer-hours saved" value={`${minutesSaved}h`} sub="~45 min/issue" />
+        <StatsCard label="Est. engineer-hours saved" value={`${hoursSaved}h`} sub="~45 min/issue" />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, GitPullRequest, Radio } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { deleteRun, stopRun, useRun } from "../api/client";
@@ -12,6 +12,7 @@ import { AgentActivity } from "../components/AgentActivity";
 
 export function RunDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [actionError, setActionError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const { data: run, isLoading, refetch } = useRun(id);
@@ -33,7 +34,7 @@ export function RunDetail() {
       setActionError(null);
       queryClient.invalidateQueries({ queryKey: ["runs"] });
       queryClient.invalidateQueries({ queryKey: ["stats"] });
-      window.location.href = "/runs";
+      navigate("/runs");
     },
     onError: (error: any) => setActionError(error?.response?.data?.detail || "Unable to delete run."),
   });
@@ -131,6 +132,7 @@ export function RunDetail() {
               <a
                 href={run.external_issue_url}
                 target="_blank"
+                rel="noreferrer"
                 className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-slate-300 hover:bg-panel2"
               >
                 Open source issue
@@ -146,6 +148,7 @@ export function RunDetail() {
               <a
                 href={run.pr_url}
                 target="_blank"
+                rel="noreferrer"
                 className="mt-4 flex items-center justify-center gap-2 rounded-lg bg-green-500/15 px-3 py-2 text-sm text-green-300"
               >
                 <GitPullRequest className="h-4 w-4" /> View PR #{run.pr_number}

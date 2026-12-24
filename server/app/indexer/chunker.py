@@ -50,16 +50,32 @@ def _chunk_python(file_path: str, content: str, lines: list[str]) -> list[CodeCh
         return []
 
     chunks: list[CodeChunk] = []
+    covered: set[int] = set()
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             start = node.lineno
             end = getattr(node, "end_lineno", start) or start
+            covered.update(range(start, end + 1))
             body = "\n".join(lines[start - 1 : end])
             if end - start + 1 >= MIN_CHUNK_LINES:
                 chunks.append(
                     CodeChunk(file_path, start, end, body, "python")
                 )
-    # Capture module-level code outside any def/class (imports, constants).
+    # Also preserve contiguous module-level blocks (imports, constants, config).
+    block_start: int | None = None
+    for idx in range(1, len(lines) + 1):
+        if idx not in covered and lines[idx - 1].strip():
+            if block_start is None:
+                block_start = idx
+        elif block_start is not None:
+            if idx - block_start >= MIN_CHUNK_LINES:
+                body = "\n".join(lines[block_start - 1 : idx - 1])
+                chunks.append(CodeChunk(file_path, block_start, idx - 1, body, "python"))
+            block_start = None
+    if block_start is not None and len(lines) - block_start + 1 >= MIN_CHUNK_LINES:
+        body = "\n".join(lines[block_start - 1 :])
+        chunks.append(CodeChunk(file_path, block_start, len(lines), body, "python"))
+
     if not chunks and lines:
         chunks.append(CodeChunk(file_path, 1, len(lines), content, "python"))
     return chunks

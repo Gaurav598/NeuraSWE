@@ -6,6 +6,8 @@ automation status (default: NeuraSWE).
 
 from __future__ import annotations
 
+import asyncio
+import hmac
 import re
 from datetime import datetime, timezone
 from json import JSONDecodeError
@@ -87,7 +89,7 @@ async def jira_webhook(
             "run:complete",
             {"status": RunStatus.FAILED.value, "pr_url": None},
         )
-    await enqueue_run(run.id)
+    await _dispatch(run.id)
     log.info(
         "jira_run_queued",
         run_id=run.id,
@@ -104,8 +106,22 @@ async def jira_webhook(
 
 
 def _verify_secret(provided: str | None) -> None:
-    if settings.jira_webhook_secret and provided != settings.jira_webhook_secret:
+    if not settings.jira_webhook_secret:
+        if settings.is_production:
+            raise HTTPException(status_code=401, detail="Jira webhook secret is not configured")
+        return
+    if not provided or not hmac.compare_digest(provided, settings.jira_webhook_secret):
         raise HTTPException(status_code=401, detail="Invalid Jira webhook secret")
+
+
+async def _dispatch(run_id: str) -> None:
+    try:
+        await enqueue_run(run_id)
+    except Exception as exc:
+        log.warning("enqueue_failed_running_inline", error=str(exc))
+        from app.queue.processor import process_run
+
+        asyncio.create_task(process_run(run_id))
 
 
 async def _read_payload(request: Request) -> dict[str, Any]:

@@ -18,6 +18,30 @@ from app.utils.logger import get_logger
 log = get_logger("sandbox.local")
 
 
+_SAFE_ENV_KEYS = (
+    "PATH",
+    "HOME",
+    "USER",
+    "LANG",
+    "LC_ALL",
+    "TMPDIR",
+    "TEMP",
+    "TMP",
+    "SYSTEMROOT",
+    "PATHEXT",
+    "COMSPEC",
+    "PYTHONPATH",
+    "VIRTUAL_ENV",
+    "NODE_ENV",
+)
+
+
+def _sanitized_env() -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k.upper() in _SAFE_ENV_KEYS}
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
+
+
 class LocalSandbox(Sandbox):
     def __init__(self, root: str) -> None:
         self.root = root
@@ -40,7 +64,7 @@ class LocalSandbox(Sandbox):
             cwd=self.workdir,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+            env=_sanitized_env(),
         )
         try:
             stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)

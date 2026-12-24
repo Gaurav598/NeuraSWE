@@ -9,12 +9,19 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import tempfile
 
 from app.github.client import GitHubClient
 from app.utils.logger import get_logger
 
 log = get_logger("github.pr_creator")
+
+_TOKEN_RE = re.compile(r"(x-access-token:)[^@\s]+(@)")
+
+
+def _redact(text: str) -> str:
+    return _TOKEN_RE.sub(r"\1***\2", text)
 
 
 class PRCreator:
@@ -36,7 +43,11 @@ class PRCreator:
         clone_url = await self.client.clone_url(owner, repo)
         workdir = tempfile.mkdtemp(prefix="neuraswe-pr-")
         try:
-            await self._git(["clone", "--depth", "1", clone_url, workdir])
+            clone_args = ["clone", "--depth", "1"]
+            if base:
+                clone_args.extend(["--branch", base])
+            clone_args.extend([clone_url, workdir])
+            await self._git(clone_args)
             await self._git(["checkout", "-b", branch], cwd=workdir)
 
             patch_path = os.path.join(workdir, ".neuraswe.patch")
@@ -78,7 +89,9 @@ class PRCreator:
         _, err = await proc.communicate()
         code = proc.returncode or 0
         if check and code != 0:
-            raise RuntimeError(f"git {' '.join(args)} failed: {err.decode('utf-8', 'replace')}")
+            safe_args = _redact(" ".join(args))
+            safe_err = _redact(err.decode("utf-8", "replace"))
+            raise RuntimeError(f"git {safe_args} failed: {safe_err}")
         return code
 
 

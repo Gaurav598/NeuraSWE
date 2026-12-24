@@ -9,21 +9,30 @@ from typing import Any
 
 from app.tools.base import Tool, ToolContext, ToolResult
 
-BLOCKED_COMMAND_PATTERNS = [
-    "rm -rf /",
-    "rm -rf ~",
-    "rm -rf .",
-    "rm -rf *",
-    "mkfs",
-    "dd if=",
-    ":(){",
-    "fork bomb",
-    "> /dev/sd",
-    "shutdown",
-    "reboot",
-    "curl | bash",
-    "wget | bash",
+BLOCKED_COMMAND_REGEXES = [
+    re.compile(r"\brm\s+(?:-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r|(?:-r\s+-f|-f\s+-r))\s+(?:/|~|\.(?:\s|$|/\*)|\*)", re.IGNORECASE),
+    re.compile(r"\bmkfs(?:\.\w+)?\b", re.IGNORECASE),
+    re.compile(r"\bdd\s+if=", re.IGNORECASE),
+    re.compile(r":\s*\(\s*\)\s*\{"),
+    re.compile(r">\s*/dev/sd\w*", re.IGNORECASE),
+    re.compile(r"(?:^|[;&|]\s*)(?:sudo\s+)?(?:shutdown|reboot|poweroff|halt)\b", re.IGNORECASE),
+    re.compile(r"\b(?:curl|wget)\b[^|;\n]*\|\s*(?:sudo\s+)?(?:ba)?sh\b", re.IGNORECASE),
 ]
+
+DIFF_EXCLUDE_SPECS = (
+    "':(exclude)__pycache__'",
+    "':(exclude)**/__pycache__'",
+    "':(exclude).pytest_cache'",
+    "':(exclude)**/.pytest_cache'",
+    "':(exclude).mypy_cache'",
+    "':(exclude).ruff_cache'",
+    "':(exclude).coverage'",
+    "':(exclude)node_modules'",
+    "':(exclude)**/node_modules'",
+    "':(exclude).neuraswe.patch'",
+    "':(exclude)*.pyc'",
+    "':(exclude)**/*.pyc'",
+)
 
 SOURCE_GLOB = "*.{ts,tsx,js,jsx,py,java,go,rs,cpp,cc,c,h,hpp,rb,php,cs,kt,swift}"
 PACKAGE_DIRS = ("client", "frontend", "web", "app", "server")
@@ -61,8 +70,7 @@ class RunCommandTool(Tool):
 
     async def run(self, ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
         command = self._require(args, "command")
-        lowered = command.lower()
-        if any(b in lowered for b in BLOCKED_COMMAND_PATTERNS):
+        if any(pattern.search(command) for pattern in BLOCKED_COMMAND_REGEXES):
             return ToolResult(error="Command blocked for safety.")
         res = await ctx.sandbox.exec(command, timeout=60)
         out = res.stdout[:3000]
@@ -109,13 +117,33 @@ class RunTestsTool(Tool):
         if await ctx.sandbox.file_exists("pytest.ini") or await ctx.sandbox.file_exists(
             "pyproject.toml"
         ) or await ctx.sandbox.file_exists("setup.py"):
-            target = f" {test_path}" if test_path else ""
+            target = f" {shlex.quote(test_path)}" if test_path else ""
             return f"python -m pytest{target} -q"
+        for package_dir in PACKAGE_DIRS:
+            cmd = await self._pytest_command(ctx, package_dir, test_path)
+            if cmd:
+                return cmd
         if await ctx.sandbox.file_exists("pom.xml"):
             return "mvn -q test"
         if await ctx.sandbox.file_exists("go.mod"):
             return "go test ./..."
         return None
+
+    async def _pytest_command(
+        self, ctx: ToolContext, package_dir: str, test_path: str | None
+    ) -> str | None:
+        has_pytest = (
+            await ctx.sandbox.file_exists(f"{package_dir}/pytest.ini")
+            or await ctx.sandbox.file_exists(f"{package_dir}/pyproject.toml")
+            or await ctx.sandbox.file_exists(f"{package_dir}/setup.py")
+        )
+        if not has_pytest:
+            return None
+        scoped_path = _scope_test_path(package_dir, test_path)
+        if test_path and scoped_path is None:
+            return None
+        target = f" {shlex.quote(scoped_path)}" if scoped_path else ""
+        return f"cd {shlex.quote(package_dir)} && python -m pytest{target} -q"
 
     async def _npm_test_command(
         self, ctx: ToolContext, package_dir: str, test_path: str | None
@@ -150,7 +178,8 @@ class GitDiffTool(Tool):
     description = "Show the current diff of changes made so far."
 
     async def run(self, ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
-        res = await ctx.sandbox.exec("git add -A && git diff --cached")
+        excludes = " ".join(DIFF_EXCLUDE_SPECS)
+        res = await ctx.sandbox.exec(f"git add -A -- . {excludes} && git diff --cached -- . {excludes}")
         diff = res.stdout.strip()
         ctx.last_diff = diff
         return ToolResult(output=diff or "No changes yet.")

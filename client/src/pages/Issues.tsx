@@ -18,8 +18,9 @@ export function Issues() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [solvingIssue, setSolvingIssue] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const selectedRepo = repos?.find((repo) => repo.id === (repoId || readyRepos[0]?.id));
+  const selectedRepo = repos?.find((repo) => repo.id === (repoId || readyRepos[0]?.id || repos?.[0]?.id));
   const selectedRepoId = selectedRepo?.id;
   const issues = useRepositoryIssues(selectedRepoId, { state, page, page_size: PAGE_SIZE });
 
@@ -39,10 +40,13 @@ export function Issues() {
   async function solve(issue: GitHubIssue) {
     if (!selectedRepoId) return;
     setSolvingIssue(issue.number);
+    setActionError(null);
     try {
       const run = await triggerManualRun(selectedRepoId, issue.number);
       qc.invalidateQueries({ queryKey: ["runs"] });
       navigate(`/runs/${run.id}`);
+    } catch (error: any) {
+      setActionError(error?.response?.data?.detail || "Unable to start a run for this issue.");
     } finally {
       setSolvingIssue(null);
     }
@@ -66,6 +70,12 @@ export function Issues() {
           Refresh
         </button>
       </div>
+
+      {actionError && (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+          {actionError}
+        </div>
+      )}
 
       <div className="rounded-xl border border-line bg-panel p-5">
         <div className="grid gap-3 lg:grid-cols-[minmax(260px,1fr)_160px_minmax(240px,360px)]">
