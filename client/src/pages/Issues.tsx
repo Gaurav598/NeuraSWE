@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { AlertTriangle, ExternalLink, Loader2, Play, RefreshCw, Search } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { triggerManualRun, useRepositories, useRepositoryIssues } from "../api/client";
@@ -206,7 +206,21 @@ function IssuesBody({
     return <div className="surface-card p-8 text-center text-sm text-slate-500">Loading repositories…</div>;
   }
   if (!selectedRepo) {
-    return <div className="surface-card p-8 text-center text-sm text-slate-500">Connect and index a repository first.</div>;
+    return (
+      <div className="surface-card p-12 text-center">
+        <div className="mx-auto max-w-md space-y-3">
+          <h3 className="text-base font-semibold text-slate-200">No repositories available</h3>
+          <p className="text-sm text-slate-400">
+            No repositories are currently connected or indexed. To view and solve issues, you need to connect a repository and ensure its index status is READY.
+          </p>
+          <div className="pt-2">
+            <Link to="/repositories" className="btn-success inline-flex items-center gap-2">
+              Go to Repositories
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
   if (issuesLoading) {
     return (
