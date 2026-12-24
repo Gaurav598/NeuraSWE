@@ -153,8 +153,15 @@ class AgentRuntime:
                 token_count = self.context.count(system_prompt + user_prompt)
 
                 # REASON + decide ACT (single LLM call returns both).
+                # Reasoning/thinking models share max_tokens with internal thinking,
+                # so give enough headroom that the JSON action is never truncated.
                 raw = await self._run_cancellable(
-                    self.llm.chat(system_prompt, user_prompt, max_tokens=1024), should_stop
+                    self.llm.chat(
+                        system_prompt,
+                        user_prompt,
+                        max_tokens=settings.agent_max_output_tokens,
+                    ),
+                    should_stop,
                 )
                 await self._raise_if_stopped(should_stop)
                 parsed = parse_response(raw)
@@ -179,7 +186,8 @@ class AgentRuntime:
                     parse_failures += 1
                     observation = (
                         f"Could not parse an ACTION ({parsed.parse_error}). "
-                        "Respond with a THOUGHT line and an ACTION line containing JSON."
+                        "Your previous output was invalid or truncated. Keep your thought concise (1-2 sentences) "
+                        'and respond with ONE complete valid JSON object: {"thought":"...","action":{"tool":"...","args":{}}}.'
                     )
                     trajectory.add(
                         TrajectoryStep(step_num, thought, None, observation, token_count=token_count)

@@ -284,7 +284,11 @@ class OpenAICompatibleChat:
         data = resp.json()
 
         choices = data.get("choices") or []
-        content = (choices[0].get("message", {}) if choices else {}).get("content", "")
+        first_choice = choices[0] if choices else {}
+        finish_reason = first_choice.get("finish_reason")
+        if finish_reason == "length":
+            log.warning("llm_response_truncated", provider=self.name, model=self.model)
+        content = first_choice.get("message", {}).get("content", "")
         if not content:
             raise _Transient(f"{self.name}: empty response")
         return content

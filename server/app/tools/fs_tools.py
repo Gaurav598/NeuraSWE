@@ -7,7 +7,7 @@ from typing import Any
 
 from app.tools.base import Tool, ToolContext, ToolPermission, ToolResult
 
-MAX_FILE_LINES = 200
+MAX_FILE_LINES = 350
 
 
 class ReadFileTool(Tool):

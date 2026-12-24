@@ -15,7 +15,7 @@ log = get_logger("agent.context")
 # Budget split for an 8K-context model (configurable via settings).
 SYSTEM_PROMPT_RESERVE = 3000
 RESPONSE_RESERVE = 1000
-MAX_OBSERVATION_TOKENS = 1500
+MAX_OBSERVATION_TOKENS = 2500
 KEEP_RECENT_STEPS = 7
 KEEP_INITIAL_STEPS = 3
 

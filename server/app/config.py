@@ -136,6 +136,7 @@ class Settings(BaseSettings):
 
     # --- Agent config ---
     agent_max_steps: int = Field(default=40, alias="AGENT_MAX_STEPS")
+    agent_max_output_tokens: int = Field(default=4096, alias="AGENT_MAX_OUTPUT_TOKENS")
     agent_step_timeout_ms: int = Field(default=120000, alias="AGENT_STEP_TIMEOUT_MS")
     agent_max_context_tokens: int = Field(default=8000, alias="AGENT_MAX_CONTEXT_TOKENS")
     agent_full_trajectory_steps: int = Field(default=10, alias="AGENT_FULL_TRAJECTORY_STEPS")
