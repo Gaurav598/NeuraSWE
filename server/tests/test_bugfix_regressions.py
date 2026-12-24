@@ -270,3 +270,33 @@ async def test_delete_repository_blocks_active_runs_and_deletes_idle(monkeypatch
     session.delete.assert_awaited_once_with(fake_repo)
     session.commit.assert_awaited_once()
 
+
+@pytest.mark.asyncio
+async def test_trajectory_total_steps_preserved_after_compaction():
+    from app.agent.context_manager import ContextManager
+    from app.agent.trajectory import Trajectory
+    from app.agent.types import TrajectoryStep
+
+    llm = AsyncMock()
+    llm.summarize = AsyncMock(return_value="summary")
+
+    cm = ContextManager(llm)
+    cm.full_steps = 8
+    cm.max_context = 4200  # tight budget to force compaction
+
+    traj = Trajectory()
+    for step_num in range(1, 14):
+        traj.add(
+            TrajectoryStep(
+                step_num,
+                f"thought {step_num}",
+                None,
+                "x" * 600,
+            )
+        )
+
+    await cm.maybe_compact(traj)
+    assert len(traj) < 13
+    assert traj.total_steps == 13
+
+

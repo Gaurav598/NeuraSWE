@@ -3,6 +3,28 @@ import { BarChart3 } from "lucide-react";
 import { useTheme } from "../../hooks/useTheme";
 import type { RunSummary } from "../../types";
 
+interface StepTooltipProps {
+  active?: boolean;
+  payload?: Array<{
+    value?: number;
+    payload?: { range?: string };
+  }>;
+}
+
+function StepTooltip({ active, payload }: StepTooltipProps) {
+  if (!active || !payload?.length) return null;
+  const item = payload[0];
+  const count = Number(item.value ?? 0);
+  return (
+    <div className="pointer-events-none flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-elevated">
+      <span className="font-mono text-muted">{item.payload?.range} steps</span>
+      <span className="font-mono font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+        {count} {count === 1 ? "run" : "runs"}
+      </span>
+    </div>
+  );
+}
+
 /** Distribution of step counts across completed runs. */
 export function StepDistribution({ runs }: { runs: RunSummary[] }) {
   const { isDark } = useTheme();
@@ -27,16 +49,6 @@ export function StepDistribution({ runs }: { runs: RunSummary[] }) {
   const axisColor = isDark ? "#94a3b8" : "#64748b";
   const barColor = isDark ? "#10b981" : "#059669";
   const cursorFill = isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(15, 23, 42, 0.04)";
-  const tooltipStyle = {
-    backgroundColor: isDark ? "#101520" : "#ffffff",
-    border: `1px solid ${isDark ? "#212b3e" : "#e2e8f0"}`,
-    borderRadius: 12,
-    fontSize: 12,
-    color: isDark ? "#f1f5f9" : "#0f172a",
-    boxShadow: isDark
-      ? "0 16px 32px -12px rgba(0, 0, 0, 0.7)"
-      : "0 12px 28px -10px rgba(15, 23, 42, 0.14)",
-  };
 
   return (
     <div className="surface-card p-5">
@@ -74,9 +86,9 @@ export function StepDistribution({ runs }: { runs: RunSummary[] }) {
               axisLine={false}
             />
             <Tooltip
-              contentStyle={tooltipStyle}
+              content={<StepTooltip />}
               cursor={{ fill: cursorFill }}
-              formatter={(value: number) => [value, "Runs"]}
+              wrapperStyle={{ outline: "none", zIndex: 20 }}
             />
             <Bar dataKey="count" fill={barColor} radius={[6, 6, 0, 0]} maxBarSize={44} />
           </BarChart>
