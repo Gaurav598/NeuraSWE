@@ -7,6 +7,7 @@ is streamed via an optional async callback (used for Socket.IO + DB persistence)
 
 from __future__ import annotations
 
+import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -48,6 +49,7 @@ class AgentResult:
     error_message: str | None = None
     branch: str = ""
     duration_ms: int = 0
+    model_used: str = ""
 
 
 # Callback signature for streaming step lifecycle events.
@@ -87,20 +89,53 @@ class AgentRuntime:
         trajectory = Trajectory()
         branch = f"neuraswe/issue-{issue.number}"
 
-        sandbox = await self.sandbox_manager.create(clone_url=clone_url, branch=None)
+        async def on_setup_status(message: str) -> None:
+            await self._emit(
+                on_step,
+                {
+                    "type": "setup",
+                    "agent_name": "Planner",
+                    "status": "executing",
+                    "observation": message,
+                },
+            )
+
+        await self._raise_if_stopped(should_stop)
+        try:
+            create_coro = self.sandbox_manager.create(
+                clone_url=clone_url,
+                branch=None,
+                on_status=on_setup_status,
+            )
+        except TypeError:
+            # Backward-compatible with test FakeSandboxManager stubs.
+            create_coro = self.sandbox_manager.create(clone_url=clone_url, branch=None)
+
+        sandbox = await self._run_cancellable(create_coro, should_stop)
         ctx = ToolContext(sandbox=sandbox, code_search=code_search)
 
         try:
             await self._raise_if_stopped(should_stop)
+            await on_setup_status("Running baseline test suite…")
             # Baseline tests + working branch.
-            baseline = await self._baseline(ctx)
+            baseline = await self._run_cancellable(self._baseline(ctx), should_stop)
             await self._raise_if_stopped(should_stop)
             ctx.baseline_tests = baseline
             await sandbox.exec("git config user.email neuraswe@bot && git config user.name NeuraSWE")
             await self._raise_if_stopped(should_stop)
             await sandbox.exec(f"git checkout -b {branch}")
 
-            await self._emit(on_step, {"type": "setup", "baseline": baseline, "branch": branch})
+            await self._emit(
+                on_step,
+                {
+                    "type": "setup",
+                    "agent_name": "Planner",
+                    "status": "complete",
+                    "observation": "Sandbox ready — starting reasoning loop.",
+                    "baseline": baseline,
+                    "branch": branch,
+                },
+            )
             await self._raise_if_stopped(should_stop)
 
             system_prompt = self.prompt_builder.system_prompt()
@@ -118,7 +153,9 @@ class AgentRuntime:
                 token_count = self.context.count(system_prompt + user_prompt)
 
                 # REASON + decide ACT (single LLM call returns both).
-                raw = await self.llm.chat(system_prompt, user_prompt, max_tokens=1024)
+                raw = await self._run_cancellable(
+                    self.llm.chat(system_prompt, user_prompt, max_tokens=1024), should_stop
+                )
                 await self._raise_if_stopped(should_stop)
                 parsed = parse_response(raw)
                 thought = parsed.thought or "(no explicit reasoning)"
@@ -210,7 +247,9 @@ class AgentRuntime:
                 await self._raise_if_stopped(should_stop)
 
                 # ACT
-                result = await self.registry.dispatch(action.tool, ctx, action.args)
+                result = await self._run_cancellable(
+                    self.registry.dispatch(action.tool, ctx, action.args), should_stop
+                )
                 await self._raise_if_stopped(should_stop)
 
                 # Submission gate.
@@ -255,9 +294,12 @@ class AgentRuntime:
     async def _baseline(self, ctx: ToolContext) -> dict[str, Any]:
         tool = self.registry.get("run_tests")
         if tool is None:
-            return {}
+            return {"classification": "UNEXECUTED", "success": None, "failed_tests": []}
         result = await tool.run(ctx, {})
-        return result.metadata.get("summary", {})
+        summary = result.metadata.get("summary")
+        if isinstance(summary, dict) and summary:
+            return summary
+        return {"classification": "UNEXECUTED", "success": None, "failed_tests": []}
 
     def _result(
         self,
@@ -281,6 +323,7 @@ class AgentRuntime:
             error_message=error,
             branch=branch,
             duration_ms=int((time.time() - started) * 1000),
+            model_used=str(getattr(self.llm, "last_model", None) or settings.agent_model_name),
         )
 
     async def _emit(self, cb: StepCallback | None, payload: dict[str, Any]) -> None:
@@ -293,6 +336,20 @@ class AgentRuntime:
     async def _raise_if_stopped(self, should_stop: StopCallback | None) -> None:
         if should_stop is not None and await should_stop():
             raise AgentRunStopped("Run was stopped by user.")
+
+    async def _run_cancellable(self, awaitable, should_stop: StopCallback | None):  # type: ignore[no-untyped-def]
+        task = asyncio.create_task(awaitable)
+        try:
+            while not task.done():
+                done, _ = await asyncio.wait({task}, timeout=1.0)
+                if done:
+                    break
+                await self._raise_if_stopped(should_stop)
+            return await task
+        except BaseException:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            raise
 
     async def _persist_step(
         self,

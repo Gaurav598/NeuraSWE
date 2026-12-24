@@ -4,11 +4,18 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import tempfile
 
 from app.utils.logger import get_logger
 
 log = get_logger("indexer.cloner")
+
+_TOKEN_RE = re.compile(r"(x-access-token:)[^@\s]+(@)")
+
+
+def _redact(text: str) -> str:
+    return _TOKEN_RE.sub(r"\1***\2", text)
 
 
 async def _run(cmd: list[str], cwd: str | None = None, timeout: int = 300) -> tuple[int, str, str]:
@@ -28,7 +35,7 @@ async def clone_repo(clone_url: str, dest: str | None = None) -> str:
     dest = dest or tempfile.mkdtemp(prefix="neuraswe-index-")
     code, _, err = await _run(["git", "clone", "--depth", "1", clone_url, dest])
     if code != 0:
-        raise RuntimeError(f"git clone failed: {err}")
+        raise RuntimeError(f"git clone failed: {_redact(err)}")
     log.info("repo_cloned", dest=dest)
     return dest
 

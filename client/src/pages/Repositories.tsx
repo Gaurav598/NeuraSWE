@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Plus, FolderGit2 } from "lucide-react";
+import { AlertTriangle, RefreshCw, Plus, FolderGit2, Play } from "lucide-react";
 import { useRepositories, connectRepository, reindexRepository, triggerManualRun } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
 
@@ -10,78 +11,121 @@ export function Repositories() {
   const [owner, setOwner] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   async function connect() {
-    if (!owner || !name) return;
+    if (!owner.trim() || !name.trim()) return;
     setBusy(true);
+    setActionError(null);
     try {
       await connectRepository(owner.trim(), name.trim());
       setOwner("");
       setName("");
       qc.invalidateQueries({ queryKey: ["repositories"] });
+    } catch (error: any) {
+      setActionError(error?.response?.data?.detail || "Unable to connect repository.");
     } finally {
       setBusy(false);
     }
   }
 
+  async function reindex(repoId: string) {
+    setActionError(null);
+    try {
+      await reindexRepository(repoId);
+      qc.invalidateQueries({ queryKey: ["repositories"] });
+    } catch (error: any) {
+      setActionError(error?.response?.data?.detail || "Unable to start re-indexing.");
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-slate-100">Repositories</h1>
+      <div>
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-50">Repositories</h1>
+          {repos && (
+            <span className="rounded-full border border-line bg-panel2 px-2.5 py-0.5 text-xs font-medium text-slate-400 tabular-nums">
+              {repos.length}
+            </span>
+          )}
+        </div>
+        <p className="mt-1 text-sm text-slate-500">
+          Connect GitHub repositories for RAG code indexing and autonomous runs.
+        </p>
+      </div>
 
-      <div className="rounded-xl border border-line bg-panel p-5">
-        <h3 className="mb-3 text-sm font-medium text-slate-300">Connect a repository</h3>
-        <div className="flex flex-wrap items-center gap-3">
+      {actionError && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-300" />
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      <div className="surface-card p-5">
+        <h3 className="mb-3 text-sm font-semibold text-slate-200">Connect a repository</h3>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            connect();
+          }}
+          className="flex flex-wrap items-center gap-3"
+        >
           <input
             value={owner}
             onChange={(e) => setOwner(e.target.value)}
-            placeholder="owner"
-            className="rounded-lg border border-line bg-ink px-3 py-2 text-sm text-slate-200"
+            placeholder="owner (e.g. Gaurav598)"
+            className="input-dark min-w-[180px]"
           />
-          <span className="text-slate-500">/</span>
+          <span className="text-slate-600">/</span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="repo"
-            className="rounded-lg border border-line bg-ink px-3 py-2 text-sm text-slate-200"
+            placeholder="repo name"
+            className="input-dark min-w-[200px]"
           />
-          <button
-            onClick={connect}
-            disabled={busy}
-            className="flex items-center gap-2 rounded-lg bg-blue-500/20 px-4 py-2 text-sm text-blue-300 disabled:opacity-50"
-          >
+          <button type="submit" disabled={busy} className="btn-primary py-2.5">
             <Plus className="h-4 w-4" /> Connect & index
           </button>
-        </div>
+        </form>
       </div>
 
       <div className="space-y-3">
-        {isLoading && <div className="text-slate-500">Loading…</div>}
+        {isLoading && <div className="text-sm text-slate-500">Loading repositories…</div>}
         {repos?.map((r) => (
-          <div key={r.id} className="flex items-center justify-between rounded-xl border border-line bg-panel p-5">
-            <div className="flex items-center gap-3">
-              <FolderGit2 className="h-5 w-5 text-slate-500" />
-              <div>
-                <div className="text-sm text-slate-200">{r.owner}/{r.name}</div>
-                <div className="text-xs text-slate-500">
+          <div
+            key={r.id}
+            className="surface-card surface-card-hover flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex min-w-0 items-center gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-panel2 text-blue-300">
+                <FolderGit2 className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold text-slate-100">
+                  {r.owner}/{r.name}
+                </div>
+                <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
                   {r.files_indexed} files indexed
-                  {r.last_indexed_sha ? ` · ${r.last_indexed_sha.slice(0, 7)}` : ""}
+                  {r.last_indexed_sha ? (
+                    <span className="ml-1.5 rounded bg-panel2 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                      {r.last_indexed_sha.slice(0, 7)}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <StatusBadge status={r.index_status} />
-              <button
-                onClick={() => reindexRepository(r.id)}
-                className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs text-slate-300 hover:bg-panel2"
-              >
+              <button onClick={() => reindex(r.id)} className="btn-secondary py-1.5">
                 <RefreshCw className="h-3.5 w-3.5" /> Re-index
               </button>
-              <ManualTrigger repoId={r.id} />
+              <ManualTrigger repoId={r.id} onError={setActionError} />
             </div>
           </div>
         ))}
         {repos && repos.length === 0 && (
-          <div className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-slate-500">
+          <div className="rounded-2xl border border-dashed border-line bg-panel/40 p-10 text-center text-sm text-slate-500">
             No repositories connected yet.
           </div>
         )}
@@ -90,22 +134,51 @@ export function Repositories() {
   );
 }
 
-function ManualTrigger({ repoId }: { repoId: string }) {
+function ManualTrigger({ repoId, onError }: { repoId: string; onError: (msg: string | null) => void }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
   const [num, setNum] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function trigger() {
+    const parsed = Number.parseInt(num.trim(), 10);
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+      onError("Enter a valid positive GitHub issue number.");
+      return;
+    }
+    setBusy(true);
+    onError(null);
+    try {
+      const run = await triggerManualRun(repoId, parsed);
+      qc.invalidateQueries({ queryKey: ["runs"] });
+      setNum("");
+      if (run?.id) navigate(`/runs/${run.id}`);
+    } catch (error: any) {
+      onError(error?.response?.data?.detail || "Unable to trigger manual run.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <div className="flex items-center gap-2">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        trigger();
+      }}
+      className="flex items-center gap-2"
+    >
       <input
         value={num}
         onChange={(e) => setNum(e.target.value)}
         placeholder="issue #"
-        className="w-20 rounded-lg border border-line bg-ink px-2 py-1.5 text-xs text-slate-200"
+        inputMode="numeric"
+        className="input-dark w-24 py-1.5 text-xs"
       />
-      <button
-        onClick={() => num && triggerManualRun(repoId, parseInt(num, 10))}
-        className="rounded-lg bg-green-500/15 px-3 py-1.5 text-xs text-green-300"
-      >
-        Run
+      <button type="submit" disabled={busy} className="btn-success py-1.5">
+        <Play className="h-3 w-3" />
+        {busy ? "Starting…" : "Run"}
       </button>
-    </div>
+    </form>
   );
 }

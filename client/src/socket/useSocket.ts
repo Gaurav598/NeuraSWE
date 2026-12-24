@@ -24,6 +24,8 @@ export function useLiveRun(runId: string | undefined) {
   const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
+    setEvents([]);
+    setCompleted(null);
     if (!runId) return;
     const socket = getSocket();
     socketRef.current = socket;
@@ -32,6 +34,7 @@ export function useLiveRun(runId: string | undefined) {
       setConnected(true);
       socket.emit("subscribe", { run_id: runId });
     };
+    const onDisconnect = () => setConnected(false);
     const onStep = (e: LiveStep) => {
       if (e.run_id !== runId) return;
       setEvents((prev) => [...prev, e]);
@@ -42,7 +45,7 @@ export function useLiveRun(runId: string | undefined) {
     };
 
     socket.on("connect", onConnect);
-    socket.on("disconnect", () => setConnected(false));
+    socket.on("disconnect", onDisconnect);
     socket.on("agent:step", onStep);
     socket.on("run:complete", onComplete);
     if (socket.connected) onConnect();
@@ -50,6 +53,7 @@ export function useLiveRun(runId: string | undefined) {
     return () => {
       socket.emit("unsubscribe", { run_id: runId });
       socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
       socket.off("agent:step", onStep);
       socket.off("run:complete", onComplete);
     };

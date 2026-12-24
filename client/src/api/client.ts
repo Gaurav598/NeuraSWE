@@ -6,6 +6,20 @@ const API_URL = import.meta.env.VITE_API_URL || "";
 
 export const api = axios.create({ baseURL: API_URL });
 
+export interface HealthResponse {
+  status: "ok" | "degraded" | string;
+  services: Record<string, boolean>;
+}
+
+export function useHealth() {
+  return useQuery<HealthResponse>({
+    queryKey: ["health"],
+    queryFn: async () => (await api.get("/api/health")).data,
+    refetchInterval: 30000,
+    retry: 1,
+  });
+}
+
 export function useStats() {
   return useQuery<Stats>({
     queryKey: ["stats"],

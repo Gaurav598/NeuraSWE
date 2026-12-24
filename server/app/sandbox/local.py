@@ -13,9 +13,34 @@ import shutil
 import tempfile
 
 from app.sandbox.types import ExecResult, Sandbox
+from app.security.workspace import resolve_local_path
 from app.utils.logger import get_logger
 
 log = get_logger("sandbox.local")
+
+
+_SAFE_ENV_KEYS = (
+    "PATH",
+    "HOME",
+    "USER",
+    "LANG",
+    "LC_ALL",
+    "TMPDIR",
+    "TEMP",
+    "TMP",
+    "SYSTEMROOT",
+    "PATHEXT",
+    "COMSPEC",
+    "PYTHONPATH",
+    "VIRTUAL_ENV",
+    "NODE_ENV",
+)
+
+
+def _sanitized_env() -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k.upper() in _SAFE_ENV_KEYS}
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
 
 
 class LocalSandbox(Sandbox):
@@ -29,10 +54,11 @@ class LocalSandbox(Sandbox):
         log.info("local_sandbox_created", root=root)
         return cls(root)
 
-    def _abs(self, path: str) -> str:
-        if os.path.isabs(path):
-            return path
-        return os.path.normpath(os.path.join(self.workdir, path))
+    def validate_path(self, path: str, *, for_write: bool = False) -> str:
+        return resolve_local_path(self.root, path, for_write=for_write)
+
+    def _abs(self, path: str, *, for_write: bool = False) -> str:
+        return self.validate_path(path, for_write=for_write)
 
     async def exec(self, command: str, *, timeout: int = 30) -> ExecResult:
         proc = await asyncio.create_subprocess_shell(
@@ -40,7 +66,7 @@ class LocalSandbox(Sandbox):
             cwd=self.workdir,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+            env=_sanitized_env(),
         )
         try:
             stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
@@ -58,7 +84,7 @@ class LocalSandbox(Sandbox):
         return await asyncio.to_thread(_read, abs_path)
 
     async def write_file(self, path: str, content: str) -> None:
-        abs_path = self._abs(path)
+        abs_path = self._abs(path, for_write=True)
         os.makedirs(os.path.dirname(abs_path) or ".", exist_ok=True)
         await asyncio.to_thread(_write, abs_path, content)
 

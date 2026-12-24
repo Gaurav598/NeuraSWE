@@ -1,4 +1,5 @@
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { BarChart3 } from "lucide-react";
 import type { RunSummary } from "../../types";
 
 /** Distribution of step counts across completed runs. */
@@ -15,20 +16,33 @@ export function StepDistribution({ runs }: { runs: RunSummary[] }) {
   const data = Object.entries(buckets).map(([range, count]) => ({ range, count }));
 
   return (
-    <div className="rounded-xl border border-line bg-panel p-5">
-      <h3 className="mb-3 text-sm font-medium text-slate-300">Steps to solve</h3>
-      <ResponsiveContainer width="100%" height={220}>
-        <BarChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#222a3a" />
-          <XAxis dataKey="range" stroke="#64748b" fontSize={11} />
-          <YAxis stroke="#64748b" fontSize={11} allowDecimals={false} />
-          <Tooltip
-            contentStyle={{ background: "#11151f", border: "1px solid #222a3a", borderRadius: 8 }}
-            cursor={{ fill: "#ffffff08" }}
-          />
-          <Bar dataKey="count" fill="#22c55e" radius={[4, 4, 0, 0]} />
-        </BarChart>
-      </ResponsiveContainer>
+    <div className="surface-card p-5">
+      <h3 className="mb-4 text-sm font-semibold text-slate-200">Steps to solve</h3>
+      {runs.length === 0 ? (
+        <div className="flex h-[230px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line/70 bg-ink/30 text-center">
+          <BarChart3 className="h-5 w-5 text-slate-600" />
+          <p className="text-xs font-medium text-slate-400">No step history yet</p>
+          <p className="text-[11px] text-slate-600">Step count distribution appears after runs complete.</p>
+        </div>
+      ) : (
+        <ResponsiveContainer width="100%" height={230}>
+          <BarChart data={data}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#1f293b" />
+            <XAxis dataKey="range" stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
+            <YAxis stroke="#64748b" fontSize={11} allowDecimals={false} tickLine={false} axisLine={false} />
+            <Tooltip
+              contentStyle={{
+                background: "#0f141f",
+                border: "1px solid #1f293b",
+                borderRadius: 12,
+                fontSize: 12,
+              }}
+              cursor={{ fill: "#ffffff08" }}
+            />
+            <Bar dataKey="count" fill="#10b981" radius={[6, 6, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      )}
     </div>
   );
 }

@@ -1,6 +1,20 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
-import { ArrowLeft, GitPullRequest, Radio } from "lucide-react";
+import { useParams, Link, useNavigate } from "react-router-dom";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Clock,
+  Cpu,
+  ExternalLink,
+  FileCode2,
+  FlaskConical,
+  Footprints,
+  GitBranch,
+  GitPullRequest,
+  Radio,
+  Square,
+  Trash2,
+} from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { deleteRun, stopRun, useRun } from "../api/client";
 import { useLiveRun } from "../socket/useSocket";
@@ -12,10 +26,12 @@ import { AgentActivity } from "../components/AgentActivity";
 
 export function RunDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [actionError, setActionError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const { data: run, isLoading, refetch } = useRun(id);
   const { events, connected, completed } = useLiveRun(id);
+
   const stop = useMutation({
     mutationFn: stopRun,
     onSuccess: () => {
@@ -27,25 +43,34 @@ export function RunDetail() {
     },
     onError: (error: any) => setActionError(error?.response?.data?.detail || "Unable to stop run."),
   });
+
   const deleteCurrent = useMutation({
     mutationFn: deleteRun,
     onSuccess: () => {
       setActionError(null);
       queryClient.invalidateQueries({ queryKey: ["runs"] });
       queryClient.invalidateQueries({ queryKey: ["stats"] });
-      window.location.href = "/runs";
+      navigate("/runs");
     },
     onError: (error: any) => setActionError(error?.response?.data?.detail || "Unable to delete run."),
   });
 
-  // Refetch persisted run whenever a step completes or the run finishes.
   const observeCount = events.filter((e) => e.type === "observe").length;
   useEffect(() => {
     if (observeCount > 0 || completed) refetch();
   }, [observeCount, completed, refetch]);
 
   if (isLoading || !run) {
-    return <div className="text-slate-500">Loading run…</div>;
+    return (
+      <div className="space-y-4">
+        <div className="h-5 w-28 animate-pulse rounded bg-panel2" />
+        <div className="surface-card h-36 animate-pulse" />
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.95fr)]">
+          <div className="surface-card h-72 animate-pulse" />
+          <div className="surface-card h-72 animate-pulse" />
+        </div>
+      </div>
+    );
   }
 
   const touchedFiles = Array.from(
@@ -61,122 +86,198 @@ export function RunDetail() {
   const diff = lastDiffStep?.observation || "";
   const isLive = run.status === "RUNNING" || run.status === "QUEUED";
   const visibleStepCount = Math.max(run.total_steps, run.steps.length);
+  const issueLabel =
+    run.source === "jira" && run.external_issue_key
+      ? run.external_issue_key
+      : `Issue #${run.issue_number}`;
 
   return (
-    <div className="space-y-5">
-      <Link to="/runs" className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200">
-        <ArrowLeft className="h-4 w-4" /> Back to runs
-      </Link>
+    <div className="min-w-0 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          to="/runs"
+          className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 transition hover:text-slate-100"
+        >
+          <ArrowLeft className="h-4 w-4" /> Back to runs
+        </Link>
+        {isLive && (
+          <span className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-200">
+            <Radio className={`h-3.5 w-3.5 ${connected ? "text-emerald-400" : "text-slate-500"}`} />
+            {connected ? "Live stream connected" : "Connecting stream…"}
+          </span>
+        )}
+      </div>
+
       {actionError && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-          {actionError}
+        <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-300" />
+          <span>{actionError}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(360px,460px)_minmax(0,1fr)_minmax(420px,560px)]">
-        {/* Left: issue metadata */}
-        <div className="min-w-0 space-y-4">
-          <div className="rounded-xl border border-line bg-panel p-5">
-            <div className="mb-2 flex items-center justify-between">
+      {/* Hero header */}
+      <div className="surface-card p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <StatusBadge status={run.status} />
-              {isLive && (
-                <div className="flex items-center gap-2">
-                  <span className="flex items-center gap-1 text-xs text-blue-300">
-                    <Radio className={`h-3 w-3 ${connected ? "text-green-400" : "text-slate-500"}`} />
-                    live
-                  </span>
-                  <button
-                    disabled={!id || stop.isPending}
-                    onClick={() => {
-                      if (!id) return;
-                      setActionError(null);
-                      stop.mutate(id);
-                    }}
-                    className="rounded-md border border-red-500/40 px-2.5 py-1 text-xs text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {stop.isPending ? "Stopping…" : "Stop"}
-                  </button>
-                </div>
-              )}
-              {!isLive && (
-                <button
-                  disabled={!id || deleteCurrent.isPending}
-                  onClick={() => {
-                    if (!id) return;
-                    setActionError(null);
-                    deleteCurrent.mutate(id);
-                  }}
-                  className="rounded-md border border-line px-2.5 py-1 text-xs text-slate-400 hover:bg-panel2 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {deleteCurrent.isPending ? "Deleting…" : "Delete"}
-                </button>
-              )}
+              <span className="rounded-full border border-line bg-panel2 px-2.5 py-0.5 font-mono text-xs text-slate-300">
+                {issueLabel}
+              </span>
+              <span className="rounded-full border border-line/70 bg-ink/50 px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                {run.source === "jira" ? "Jira" : "GitHub"}
+              </span>
             </div>
-            <h2 className="text-base font-medium text-slate-100">
-              {run.source === "jira" && run.external_issue_key ? run.external_issue_key : `Issue #${run.issue_number}`}
-            </h2>
-            <p className="mt-1 text-sm text-slate-300">{run.issue_title}</p>
-            {run.issue_body && (
-              <p className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-line/70 bg-panel2/40 p-3 text-xs text-slate-500">
-                {run.issue_body}
-              </p>
-            )}
-            <div className="mt-4 space-y-1 text-xs text-slate-500">
-              <div>Source: {run.source === "jira" ? "Jira" : "GitHub"}</div>
-              <div>Model: {run.model || "—"}</div>
-              <div>Steps: {visibleStepCount}</div>
-              <div>Duration: {run.duration_ms ? `${(run.duration_ms / 1000).toFixed(1)}s` : "—"}</div>
-            </div>
+            <h1 className="break-words text-xl font-semibold tracking-tight text-slate-50 sm:text-2xl">
+              {run.issue_title}
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {run.external_issue_url && (
               <a
                 href={run.external_issue_url}
                 target="_blank"
-                className="mt-4 flex items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-slate-300 hover:bg-panel2"
+                rel="noreferrer"
+                className="btn-secondary"
               >
-                Open source issue
+                <ExternalLink className="h-3.5 w-3.5" /> Source issue
               </a>
-            )}
-            {run.error_message && (
-              <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">
-                <div className="mb-1 font-medium text-red-100">Failure reason</div>
-                <div className="max-h-48 overflow-auto whitespace-pre-wrap break-words">{run.error_message}</div>
-              </div>
             )}
             {run.pr_url && (
               <a
                 href={run.pr_url}
                 target="_blank"
-                className="mt-4 flex items-center justify-center gap-2 rounded-lg bg-green-500/15 px-3 py-2 text-sm text-green-300"
+                rel="noreferrer"
+                className="btn-success"
               >
-                <GitPullRequest className="h-4 w-4" /> View PR #{run.pr_number}
+                <GitPullRequest className="h-3.5 w-3.5" /> View PR #{run.pr_number}
               </a>
             )}
-          </div>
-
-          <div className="rounded-xl border border-line bg-panel p-5">
-            <h3 className="mb-2 text-sm font-medium text-slate-300">Tests</h3>
-            <TestRow label="Baseline" data={run.baseline_tests} />
-            <TestRow label="After fix" data={run.final_tests} />
+            {isLive ? (
+              <button
+                disabled={!id || stop.isPending}
+                onClick={() => {
+                  if (!id) return;
+                  setActionError(null);
+                  stop.mutate(id);
+                }}
+                className="btn-danger"
+              >
+                <Square className="h-3.5 w-3.5" />
+                {stop.isPending ? "Stopping…" : "Stop run"}
+              </button>
+            ) : (
+              <button
+                disabled={!id || deleteCurrent.isPending}
+                onClick={() => {
+                  if (!id) return;
+                  setActionError(null);
+                  deleteCurrent.mutate(id);
+                }}
+                className="btn-secondary hover:border-rose-500/40 hover:text-rose-200"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {deleteCurrent.isPending ? "Deleting…" : "Delete"}
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Center: reasoning timeline */}
-        <div className="min-w-0 space-y-5">
+        {/* Metric strip */}
+        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-line/70 pt-5 sm:grid-cols-3 lg:grid-cols-5">
+          <MetaChip
+            icon={<Cpu className="h-3.5 w-3.5" />}
+            label="Model"
+            value={run.model || "—"}
+            mono
+          />
+          <MetaChip
+            icon={<Footprints className="h-3.5 w-3.5" />}
+            label="Steps"
+            value={String(visibleStepCount)}
+          />
+          <MetaChip
+            icon={<Clock className="h-3.5 w-3.5" />}
+            label="Duration"
+            value={run.duration_ms ? `${(run.duration_ms / 1000).toFixed(1)}s` : "—"}
+          />
+          <MetaChip
+            icon={<FlaskConical className="h-3.5 w-3.5" />}
+            label="Baseline tests"
+            value={formatTests(run.baseline_tests)}
+          />
+          <MetaChip
+            icon={<FlaskConical className="h-3.5 w-3.5" />}
+            label="Final tests"
+            value={formatTests(run.final_tests)}
+          />
+        </div>
+      </div>
+
+      {/* Main balanced 2-column workspace (never squishes the center!) */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.95fr)]">
+        {/* Primary column: Agent Activity + Reasoning Trace */}
+        <div className="min-w-0 space-y-6">
           <AgentActivity steps={run.steps} live={events} />
-          <div className="rounded-xl border border-line bg-panel p-5">
-            <h3 className="mb-4 text-sm font-medium text-slate-300">Reasoning trace</h3>
+
+          <div className="surface-card p-5">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-100">Reasoning trace</h3>
+                <p className="text-[11px] text-slate-500">
+                  Step-by-step THINK → ACT → OBSERVE trajectory
+                </p>
+              </div>
+              <span className="rounded-full border border-line bg-panel2/80 px-2.5 py-0.5 text-[11px] font-medium text-slate-400 tabular-nums">
+                {visibleStepCount} {visibleStepCount === 1 ? "step" : "steps"}
+              </span>
+            </div>
             <ReasoningTimeline steps={run.steps} live={events} />
           </div>
         </div>
 
-        {/* Right: touched files + diff */}
-        <div className="min-w-0 space-y-4 lg:col-span-2 2xl:col-span-1">
-          <div className="rounded-xl border border-line bg-panel p-5">
-            <h3 className="mb-3 text-sm font-medium text-slate-300">Files touched</h3>
+        {/* Secondary column: Issue Brief + Error + Files + Diff */}
+        <div className="min-w-0 space-y-6 xl:sticky xl:top-6 xl:self-start">
+          {run.error_message && (
+            <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-5">
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-rose-200">
+                <AlertTriangle className="h-4 w-4 text-rose-300" />
+                Failure reason
+              </div>
+              <div className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-ink/50 p-3 font-mono text-xs leading-relaxed text-rose-100/90">
+                {run.error_message}
+              </div>
+            </div>
+          )}
+
+          {run.issue_body && (
+            <div className="surface-card p-5">
+              <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-100">
+                <GitBranch className="h-4 w-4 text-slate-400" />
+                Issue description
+              </div>
+              <div className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line/70 bg-ink/50 p-3.5 text-xs leading-relaxed text-slate-300">
+                {run.issue_body}
+              </div>
+            </div>
+          )}
+
+          <div className="surface-card p-5">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+                <FileCode2 className="h-4 w-4 text-slate-400" />
+                Files touched
+              </div>
+              <span className="rounded-full border border-line bg-panel2/80 px-2 py-0.5 text-[11px] font-medium text-slate-400 tabular-nums">
+                {touchedFiles.length}
+              </span>
+            </div>
             <FileTree files={touchedFiles} />
           </div>
-          <div className="rounded-xl border border-line bg-panel p-5">
-            <h3 className="mb-3 text-sm font-medium text-slate-300">Diff</h3>
+
+          <div className="surface-card p-5">
+            <h3 className="mb-3 text-sm font-semibold text-slate-100">Diff</h3>
             <DiffViewer diff={diff} />
           </div>
         </div>
@@ -185,13 +286,38 @@ export function RunDetail() {
   );
 }
 
-function TestRow({ label, data }: { label: string; data: Record<string, any> | null }) {
+function MetaChip({
+  icon,
+  label,
+  value,
+  mono,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
   return (
-    <div className="flex items-start justify-between gap-3 py-1 text-xs">
-      <span className="shrink-0 text-slate-500">{label}</span>
-      <span className="break-words text-right text-slate-300">
-        {data ? `${data.passed ?? "?"} pass / ${data.failed ?? 0} fail` : "—"}
-      </span>
+    <div className="min-w-0 rounded-xl border border-line/70 bg-ink/50 px-3.5 py-2.5">
+      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+        {icon}
+        <span className="truncate">{label}</span>
+      </div>
+      <div
+        className={`mt-1 truncate text-xs font-medium text-slate-200 tabular-nums ${
+          mono ? "font-mono" : ""
+        }`}
+        title={value}
+      >
+        {value}
+      </div>
     </div>
   );
+}
+
+function formatTests(data: Record<string, any> | null): string {
+  if (!data || Object.keys(data).length === 0) return "—";
+  if (data.classification === "UNEXECUTED" && data.passed == null) return "Not detected";
+  if (data.passed == null && data.failed == null) return "—";
+  return `${data.passed ?? "?"} pass / ${data.failed ?? 0} fail`;
 }

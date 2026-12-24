@@ -7,6 +7,7 @@ incremental re-index path for changed files.
 from __future__ import annotations
 
 import os
+import shutil
 from typing import Any
 
 from app.indexer import cloner
@@ -29,26 +30,38 @@ class IndexOrchestrator:
         self, repo_id: str, clone_url: str, *, local_path: str | None = None
     ) -> dict[str, Any]:
         """Full (re)index. Returns {files, chunks, sha}."""
+        cloned = local_path is None
         path = local_path or await cloner.clone_repo(clone_url)
-        sha = await cloner.head_sha(path)
-        files = walk_source_files(path)
-        log.info("indexing_started", repo_id=repo_id, files=len(files))
+        try:
+            sha = await cloner.head_sha(path)
+            files = walk_source_files(path)
+            log.info("indexing_started", repo_id=repo_id, files=len(files))
 
-        await self.store.reset_collection(repo_id)
-        total_chunks = 0
-        batch: list[CodeChunk] = []
+            # Chunk and embed everything before resetting the existing collection,
+            # so a failed embedding run never wipes a working index.
+            embedded_batches: list[list[CodeChunk]] = []
+            batch: list[CodeChunk] = []
+            for rel in files:
+                batch.extend(self._chunk_path(path, rel))
+                if len(batch) >= 64:
+                    await self.embedder.embed_chunks(batch)
+                    embedded_batches.append(batch)
+                    batch = []
+            if batch:
+                await self.embedder.embed_chunks(batch)
+                embedded_batches.append(batch)
 
-        for rel in files:
-            chunks = self._chunk_path(path, rel)
-            batch.extend(chunks)
-            if len(batch) >= 64:
-                total_chunks += await self._flush(repo_id, batch)
-                batch = []
-        if batch:
-            total_chunks += await self._flush(repo_id, batch)
+            await self.store.reset_collection(repo_id)
+            total_chunks = 0
+            for ready_batch in embedded_batches:
+                await self.store.add_chunks(repo_id, ready_batch)
+                total_chunks += len(ready_batch)
 
-        log.info("indexing_complete", repo_id=repo_id, chunks=total_chunks, sha=sha[:8])
-        return {"files": len(files), "chunks": total_chunks, "sha": sha}
+            log.info("indexing_complete", repo_id=repo_id, chunks=total_chunks, sha=sha[:8])
+            return {"files": len(files), "chunks": total_chunks, "sha": sha}
+        finally:
+            if cloned:
+                shutil.rmtree(path, ignore_errors=True)
 
     async def reindex_changed(
         self, repo_id: str, repo_path: str, since_sha: str

@@ -23,6 +23,7 @@ export function ReasoningTimeline({
   const inflight = live.filter(
     (e) => (e.step ?? 0) > persistedMax && (e.type === "think" || e.type === "act")
   );
+  const latestSetup = [...live].reverse().find((e) => e.type === "setup" && e.observation);
 
   return (
     <div className="space-y-2">
@@ -59,8 +60,16 @@ export function ReasoningTimeline({
       ))}
 
       {steps.length === 0 && inflight.length === 0 && (
-        <div className="rounded-lg border border-dashed border-line p-8 text-center text-sm text-slate-500">
-          Waiting for the agent to start reasoning…
+        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line/80 bg-ink/40 px-6 py-12 text-center">
+          <div className="flex h-2.5 w-2.5 items-center justify-center">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-blue-400/80" />
+          </div>
+          <div className="text-sm font-medium text-slate-300">
+            {latestSetup?.observation || "Waiting for the agent to start reasoning…"}
+          </div>
+          <div className="text-xs text-slate-500">
+            Live setup, THINK, ACT, and OBSERVE events stream here automatically.
+          </div>
         </div>
       )}
     </div>
