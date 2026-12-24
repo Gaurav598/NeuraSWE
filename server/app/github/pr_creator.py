@@ -13,6 +13,7 @@ import re
 import tempfile
 
 from app.github.client import GitHubClient
+from app.github.safety import validate_patch_for_publication
 from app.utils.logger import get_logger
 
 log = get_logger("github.pr_creator")
@@ -40,6 +41,7 @@ class PRCreator:
         pr_title: str,
         pr_body: str,
     ) -> dict:
+        validate_patch_for_publication(diff)
         clone_url = await self.client.clone_url(owner, repo)
         workdir = tempfile.mkdtemp(prefix="neuraswe-pr-")
         try:

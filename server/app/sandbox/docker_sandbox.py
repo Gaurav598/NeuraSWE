@@ -13,6 +13,7 @@ import shlex
 
 from app.config import settings
 from app.sandbox.types import ExecResult, Sandbox
+from app.security.workspace import validate_relative_path
 from app.utils.logger import get_logger
 
 log = get_logger("sandbox.docker")
@@ -57,13 +58,16 @@ class DockerSandbox(Sandbox):
         return await asyncio.to_thread(_run)
 
     async def read_file(self, path: str) -> str:
-        res = await self.exec(f"cat {shlex.quote(self._abs(path))}")
+        target = self._abs(path)
+        await self._ensure_confined(target)
+        res = await self.exec(f"cat {shlex.quote(target)}")
         return res.stdout
 
     async def write_file(self, path: str, content: str) -> None:
         # Pipe through base64 to avoid any quoting/escaping problems.
         b64 = base64.b64encode(content.encode("utf-8")).decode("ascii")
         target = self._abs(path)
+        await self._ensure_confined(target, for_write=True)
         dirname = target.rsplit("/", 1)[0] if "/" in target else "."
         cmd = (
             f"mkdir -p {shlex.quote(dirname)} && "
@@ -74,13 +78,30 @@ class DockerSandbox(Sandbox):
             raise RuntimeError(f"write_file failed: {res.stderr}")
 
     async def file_exists(self, path: str) -> bool:
-        res = await self.exec(f"test -f {shlex.quote(self._abs(path))} && echo yes || echo no")
+        target = self._abs(path)
+        try:
+            await self._ensure_confined(target)
+        except ValueError:
+            return False
+        res = await self.exec(f"test -f {shlex.quote(target)} && echo yes || echo no")
         return res.stdout.strip() == "yes"
 
+    async def _ensure_confined(self, target: str, *, for_write: bool = False) -> None:
+        probe = target.rsplit("/", 1)[0] if for_write else target
+        command = (
+            f"resolved=$(realpath -m -- {shlex.quote(probe)}) && "
+            f"case \"$resolved\" in {shlex.quote(self.workdir)}|{shlex.quote(self.workdir)}/*) exit 0;; *) exit 77;; esac"
+        )
+        result = await self.exec(command)
+        if result.exit_code != 0:
+            raise ValueError("Path escapes the repository workspace through a symlink")
+
+    def validate_path(self, path: str, *, for_write: bool = False) -> str:  # noqa: ARG002
+        return self._abs(path)
+
     def _abs(self, path: str) -> str:
-        if path.startswith("/"):
-            return path
-        return f"{self.workdir}/{path}"
+        relative = validate_relative_path(path)
+        return self.workdir if relative == "." else f"{self.workdir}/{relative}"
 
     async def destroy(self) -> None:
         def _stop() -> None:

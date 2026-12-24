@@ -7,6 +7,7 @@ is streamed via an optional async callback (used for Socket.IO + DB persistence)
 
 from __future__ import annotations
 
+import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -94,7 +95,7 @@ class AgentRuntime:
         try:
             await self._raise_if_stopped(should_stop)
             # Baseline tests + working branch.
-            baseline = await self._baseline(ctx)
+            baseline = await self._run_cancellable(self._baseline(ctx), should_stop)
             await self._raise_if_stopped(should_stop)
             ctx.baseline_tests = baseline
             await sandbox.exec("git config user.email neuraswe@bot && git config user.name NeuraSWE")
@@ -119,7 +120,9 @@ class AgentRuntime:
                 token_count = self.context.count(system_prompt + user_prompt)
 
                 # REASON + decide ACT (single LLM call returns both).
-                raw = await self.llm.chat(system_prompt, user_prompt, max_tokens=1024)
+                raw = await self._run_cancellable(
+                    self.llm.chat(system_prompt, user_prompt, max_tokens=1024), should_stop
+                )
                 await self._raise_if_stopped(should_stop)
                 parsed = parse_response(raw)
                 thought = parsed.thought or "(no explicit reasoning)"
@@ -211,7 +214,9 @@ class AgentRuntime:
                 await self._raise_if_stopped(should_stop)
 
                 # ACT
-                result = await self.registry.dispatch(action.tool, ctx, action.args)
+                result = await self._run_cancellable(
+                    self.registry.dispatch(action.tool, ctx, action.args), should_stop
+                )
                 await self._raise_if_stopped(should_stop)
 
                 # Submission gate.
@@ -295,6 +300,20 @@ class AgentRuntime:
     async def _raise_if_stopped(self, should_stop: StopCallback | None) -> None:
         if should_stop is not None and await should_stop():
             raise AgentRunStopped("Run was stopped by user.")
+
+    async def _run_cancellable(self, awaitable, should_stop: StopCallback | None):  # type: ignore[no-untyped-def]
+        task = asyncio.create_task(awaitable)
+        try:
+            while not task.done():
+                done, _ = await asyncio.wait({task}, timeout=1.0)
+                if done:
+                    break
+                await self._raise_if_stopped(should_stop)
+            return await task
+        except BaseException:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            raise
 
     async def _persist_step(
         self,
