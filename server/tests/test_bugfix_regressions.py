@@ -167,3 +167,38 @@ async def test_index_repository_preserves_old_index_on_embed_failure_and_cleans_
 
     store.reset_collection.assert_not_awaited()
     assert not clone_dir.exists()
+
+
+@pytest.mark.asyncio
+async def test_run_tests_detects_backend_pytest_and_scopes_test_path():
+    sb = _DummySandbox({"backend/pytest.ini": "[pytest]\n", "pytest.ini": "[pytest]\n"})
+    result = await RunTestsTool().run(
+        ToolContext(sandbox=sb), {"test_path": "backend/tests/integration/test_auth_flow.py"}
+    )
+    assert (
+        result.metadata["command"]
+        == "cd backend && python -m pytest tests/integration/test_auth_flow.py -q"
+    )
+
+
+@pytest.mark.asyncio
+async def test_sandbox_install_deps_detects_backend_requirements():
+    from app.sandbox.manager import SandboxManager
+
+    sb = _DummySandbox({"backend/requirements.txt": "fastapi\n"})
+    manager = SandboxManager.__new__(SandboxManager)
+    await manager._install_deps(sb)
+    assert len(sb.commands) == 1
+    assert "cd backend &&" in sb.commands[0]
+    assert "requirements.txt" in sb.commands[0]
+
+
+@pytest.mark.asyncio
+async def test_git_diff_excludes_virtualenvs():
+    from app.tools.shell_tools import GitDiffTool
+
+    sb = _DummySandbox()
+    await GitDiffTool().run(ToolContext(sandbox=sb), {})
+    assert "':(exclude).venv'" in sb.commands[0]
+    assert "':(exclude)**/.venv'" in sb.commands[0]
+

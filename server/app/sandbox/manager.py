@@ -101,19 +101,43 @@ class SandboxManager:
                 log.warning("branch_checkout_warning", branch=branch, stderr=_redact(checkout.stderr[:300]))
 
     async def _install_deps(self, sandbox: Sandbox) -> None:
-        """Best-effort dependency install based on detected manifest."""
-        if await sandbox.file_exists("package.json"):
-            log.info("installing_npm_deps")
-            await sandbox.exec("npm install --no-audit --no-fund", timeout=300)
-        elif await sandbox.file_exists("requirements.txt"):
-            log.info("installing_pip_deps")
-            await sandbox.exec(
-                "pip install -r requirements.txt --break-system-packages || "
-                "pip install -r requirements.txt",
-                timeout=300,
-            )
-        elif await sandbox.file_exists("pyproject.toml"):
-            await sandbox.exec("pip install -e . --break-system-packages || pip install -e .", timeout=300)
+        """Best-effort dependency install across root and common app subdirectories."""
+        python_dirs = (".", "backend", "server", "api")
+        for pkg_dir in python_dirs:
+            req_path = "requirements.txt" if pkg_dir == "." else f"{pkg_dir}/requirements.txt"
+            pyproj_path = "pyproject.toml" if pkg_dir == "." else f"{pkg_dir}/pyproject.toml"
+            prefix = "" if pkg_dir == "." else f"cd {shlex.quote(pkg_dir)} && "
+            if await sandbox.file_exists(req_path):
+                log.info("installing_pip_deps", path=req_path)
+                res = await sandbox.exec(
+                    f"{prefix}(pip install --prefer-binary -r requirements.txt --break-system-packages || "
+                    "pip install --prefer-binary -r requirements.txt)",
+                    timeout=240,
+                )
+                if not res.ok:
+                    log.warning("pip_install_warning", path=req_path, stderr=_redact(res.stderr[-300:]))
+                break
+            if await sandbox.file_exists(pyproj_path):
+                log.info("installing_pyproject_deps", path=pyproj_path)
+                res = await sandbox.exec(
+                    f"{prefix}(pip install --prefer-binary -e . --break-system-packages || "
+                    "pip install --prefer-binary -e .)",
+                    timeout=240,
+                )
+                if not res.ok:
+                    log.warning("pyproject_install_warning", path=pyproj_path, stderr=_redact(res.stderr[-300:]))
+                break
+
+        js_dirs = (".", "client", "frontend", "web")
+        for pkg_dir in js_dirs:
+            pkg_json = "package.json" if pkg_dir == "." else f"{pkg_dir}/package.json"
+            if await sandbox.file_exists(pkg_json):
+                prefix = "" if pkg_dir == "." else f"cd {shlex.quote(pkg_dir)} && "
+                log.info("installing_npm_deps", path=pkg_json)
+                res = await sandbox.exec(f"{prefix}npm install --no-audit --no-fund", timeout=180)
+                if not res.ok:
+                    log.warning("npm_install_warning", path=pkg_json, stderr=_redact(res.stderr[-300:]))
+                break
 
     async def destroy(self, sandbox: Sandbox) -> None:
         await sandbox.destroy()

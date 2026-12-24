@@ -135,7 +135,7 @@ class Settings(BaseSettings):
     jira_project_repo_map: str = Field(default="", alias="JIRA_PROJECT_REPO_MAP")
 
     # --- Agent config ---
-    agent_max_steps: int = Field(default=25, alias="AGENT_MAX_STEPS")
+    agent_max_steps: int = Field(default=40, alias="AGENT_MAX_STEPS")
     agent_step_timeout_ms: int = Field(default=120000, alias="AGENT_STEP_TIMEOUT_MS")
     agent_max_context_tokens: int = Field(default=8000, alias="AGENT_MAX_CONTEXT_TOKENS")
     agent_full_trajectory_steps: int = Field(default=10, alias="AGENT_FULL_TRAJECTORY_STEPS")

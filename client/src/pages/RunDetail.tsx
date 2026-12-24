@@ -316,6 +316,8 @@ function MetaChip({
 }
 
 function formatTests(data: Record<string, any> | null): string {
-  if (!data) return "—";
+  if (!data || Object.keys(data).length === 0) return "—";
+  if (data.classification === "UNEXECUTED" && data.passed == null) return "Not detected";
+  if (data.passed == null && data.failed == null) return "—";
   return `${data.passed ?? "?"} pass / ${data.failed ?? 0} fail`;
 }

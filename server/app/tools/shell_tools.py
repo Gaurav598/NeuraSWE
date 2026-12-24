@@ -29,13 +29,17 @@ DIFF_EXCLUDE_SPECS = (
     "':(exclude).coverage'",
     "':(exclude)node_modules'",
     "':(exclude)**/node_modules'",
+    "':(exclude).venv'",
+    "':(exclude)**/.venv'",
+    "':(exclude)venv'",
+    "':(exclude)**/venv'",
     "':(exclude).neuraswe.patch'",
     "':(exclude)*.pyc'",
     "':(exclude)**/*.pyc'",
 )
 
 SOURCE_GLOB = "*.{ts,tsx,js,jsx,py,java,go,rs,cpp,cc,c,h,hpp,rb,php,cs,kt,swift}"
-PACKAGE_DIRS = ("client", "frontend", "web", "app", "server")
+PACKAGE_DIRS = ("client", "frontend", "web", "app", "server", "backend", "api")
 
 
 class GrepTool(Tool):
@@ -71,14 +75,16 @@ class RunCommandTool(Tool):
         "versions). Destructive commands are blocked."
     )
     permission = ToolPermission.SHELL
-    argument_types = {"command": str}
+    argument_types = {"command": str, "timeout": int}
     required_arguments = {"command"}
 
     async def run(self, ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
         command = self._require(args, "command")
         if any(pattern.search(command) for pattern in BLOCKED_COMMAND_REGEXES):
             return ToolResult(error="Command blocked for safety.")
-        res = await ctx.sandbox.exec(command, timeout=60)
+        raw_timeout = args.get("timeout")
+        timeout = 180 if raw_timeout is None else max(5, min(int(raw_timeout), 300))
+        res = await ctx.sandbox.exec(command, timeout=timeout)
         out = res.stdout[:3000]
         if res.stderr:
             out += f"\n[stderr]\n{res.stderr[:1000]}"
@@ -112,6 +118,9 @@ class RunTestsTool(Tool):
             owning_dir = test_path.split("/", 1)[0]
             if owning_dir in PACKAGE_DIRS:
                 cmd = await self._npm_test_command(ctx, owning_dir, test_path)
+                if cmd:
+                    return cmd
+                cmd = await self._pytest_command(ctx, owning_dir, test_path)
                 if cmd:
                     return cmd
 

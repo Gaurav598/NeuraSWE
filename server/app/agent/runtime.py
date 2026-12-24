@@ -261,9 +261,12 @@ class AgentRuntime:
     async def _baseline(self, ctx: ToolContext) -> dict[str, Any]:
         tool = self.registry.get("run_tests")
         if tool is None:
-            return {}
+            return {"classification": "UNEXECUTED", "success": None, "failed_tests": []}
         result = await tool.run(ctx, {})
-        return result.metadata.get("summary", {})
+        summary = result.metadata.get("summary")
+        if isinstance(summary, dict) and summary:
+            return summary
+        return {"classification": "UNEXECUTED", "success": None, "failed_tests": []}
 
     def _result(
         self,
