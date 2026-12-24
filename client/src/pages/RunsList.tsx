@@ -57,7 +57,14 @@ export function RunsList() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-50">Runs</h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-50">Runs</h1>
+            {data && (
+              <span className="rounded-full border border-line bg-panel2 px-2.5 py-0.5 text-xs font-medium text-slate-400 tabular-nums">
+                {data.total}
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-sm text-slate-500">
             Latest agent attempts, serving models, and pull request results.
           </p>
@@ -66,6 +73,7 @@ export function RunsList() {
           <button
             disabled={stopAll.isPending}
             onClick={() => {
+              if (!window.confirm("Stop all queued and running agent runs?")) return;
               setActionError(null);
               stopAll.mutate();
             }}
@@ -77,6 +85,7 @@ export function RunsList() {
           <button
             disabled={deleteFailed.isPending}
             onClick={() => {
+              if (!window.confirm("Permanently delete all failed and timed-out runs?")) return;
               setActionError(null);
               deleteFailed.mutate();
             }}

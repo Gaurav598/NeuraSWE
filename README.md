@@ -92,16 +92,35 @@ The ReAct loop lives in [`server/app/agent/runtime.py`](server/app/agent/runtime
 
 ```bash
 cp .env.example .env          # add GITHUB_PAT and LLM_API_KEY
-docker compose up -d postgres redis chromadb ollama
+docker compose up -d postgres redis chromadb
 
-# Pull models (one-time, several GB)
-bash scripts/setup-ollama.sh
+# Option A: Use native host Ollama (recommended on Windows/macOS with GPU)
+#   OLLAMA_URL=http://host.docker.internal:11434 (default in docker-compose.yml)
+#   ollama pull nomic-embed-text
+#   ollama pull qwen2.5-coder:7b
+#
+# Option B: Run Ollama inside Docker (CPU unless GPU passthrough is configured)
+#   docker compose --profile docker-ollama up -d ollama
+#   Set OLLAMA_URL=http://ollama:11434 in .env, then run:
+#   bash scripts/setup-ollama.sh
 
 # Build the agent sandbox image
-bash scripts/build-sandbox.sh
+bash scripts/build-sandbox.sh          # Linux/macOS/Git Bash
+# pwsh/PowerShell (Windows): .\scripts\build-sandbox.ps1
 
 # Start backend, worker, and dashboard
 docker compose up -d server worker client
+```
+
+On Windows PowerShell, you can pull host Ollama models with:
+```powershell
+.\scripts\setup-ollama.ps1
+```
+
+If host ports `5432` or `8000` are already in use by another project, override them in `.env`:
+```env
+POSTGRES_HOST_PORT=5433
+CHROMA_HOST_PORT=8001
 ```
 
 - Dashboard: http://localhost:5173
@@ -224,9 +243,16 @@ actual behavior, likely file/API area, acceptance criteria, and validation comma
 Before testing the real GitHub issue → fix branch → PR flow, complete these:
 
 ```bash
-bash scripts/setup-ollama.sh
-bash scripts/build-sandbox.sh
-docker compose up -d postgres redis chromadb ollama server worker client
+# Build sandbox image (required — sibling container per run)
+bash scripts/build-sandbox.sh        # Windows: .\scripts\build-sandbox.ps1
+
+# Pull embeddings (+ optional local chat fallback) on host Ollama:
+ollama pull nomic-embed-text         # Windows helper: .\scripts\setup-ollama.ps1
+ollama pull qwen2.5-coder:7b
+# Or if using Docker Ollama:
+# docker compose --profile docker-ollama up -d ollama (and set OLLAMA_URL=http://ollama:11434)
+
+docker compose up -d postgres redis chromadb server worker client
 ```
 
 You also need either `GITHUB_PAT` or GitHub App credentials in `.env`. Without
@@ -307,18 +333,21 @@ neuraswe/
 │   ├── app/
 │   │   ├── agent/     # ReAct loop, LLM client, parser, context mgmt, prompts
 │   │   ├── indexer/   # clone, walk, chunk, embed, ChromaDB store (RAG)
-│   │   ├── tools/     # 10 agent tools + registry
+│   │   ├── tools/     # 10 agent tools, permissions, arg validation, registry
+│   │   ├── security/  # workspace path confinement & symlink protection
 │   │   ├── sandbox/   # Docker + local sandbox managers
-│   │   ├── github/    # client, webhook, PR creator + description
+│   │   ├── github/    # client, webhook, patch safety gate, PR creator
 │   │   ├── queue/     # arq config, processor (end-to-end), worker
 │   │   ├── db/        # SQLAlchemy models, schemas, CRUD
-│   │   ├── api/       # runs, repositories, health, webhook routers
+│   │   ├── api/       # runs, repositories, health, GitHub/Jira webhooks
 │   │   ├── realtime/  # Socket.IO server + emitter
+│   │   ├── verification.py # baseline vs final test regression checks
 │   │   └── main.py    # FastAPI + Socket.IO bootstrap
 │   ├── alembic/       # migrations
-│   └── tests/         # pytest suite
-├── client/            # React + Vite dashboard
-├── scripts/           # ollama pull, sandbox build, demo seed
+│   └── tests/         # pytest suite (100 tests)
+├── client/            # React + Vite dashboard (modern dark UI, live health)
+├── benchmarks/        # standalone local evaluation runner & fixtures
+├── scripts/           # sandbox build (.sh/.ps1), ollama setup (.sh/.ps1), demo seed
 └── docker-compose.yml
 ```
 
@@ -355,11 +384,18 @@ cd server
 SANDBOX_USE_LOCAL=true pytest -q
 ```
 
-Covers the response parser (format robustness), the chunker (AST + fallback),
-`edit_file` (exact / multi-match guards), the test-summary parser, and the
-context manager's truncation + compaction. It also covers production safeguards
-for manual GitHub issue fetching, webhook signature enforcement, Chroma/Ollama
-indexing stability, PR patch application, and PR failure status handling.
+Or inside Docker:
+```bash
+docker compose exec -e SANDBOX_USE_LOCAL=true server pytest -q
+```
+
+Currently **100 backend tests** covering the response parser, AST/fallback chunker,
+`edit_file` exact/multi-match guards, test-summary classification & regression detection,
+context manager compaction, workspace path confinement, tool permissions & arg validation,
+PR patch safety checks, webhook signature enforcement (GitHub & Jira), LLM fallback/hedged
+racing, and end-to-end PR failure handling.
+
+For standalone local benchmark evaluation, see [`benchmarks/README.md`](benchmarks/README.md).
 
 ---
 
@@ -368,4 +404,5 @@ indexing stability, PR patch application, and PR failure status handling.
 - Jira descriptions are accepted as newline-safe `text/plain` webhook bodies to avoid JSON escaping failures from Jira Automation smart values.
 - Production reliability requires hosted LLM capacity. Free-tier Gemini/Groq/OpenRouter keys work for demos, but throttling can slow or fail long tasks.
 - Built without LangChain/CrewAI: prompt construction, trajectory management, cancellation, queueing, and tool dispatch are explicit and inspectable.
-- Embeddings use `nomic-embed-text`; local chat fallback can use `deepseek-coder-v2:16b`, `qwen2.5-coder:14b`, or another Ollama coding model.
+- Embeddings use `nomic-embed-text`; local chat fallback defaults to `qwen2.5-coder:7b` (fits well on 8 GB VRAM GPUs) or any other Ollama coding model.
+- Built-in safeguards include canonical workspace path confinement (traversal/symlink checks), pre-PR patch safety validation, automatic `structlog` secret scrubbing, git error credential redaction, and fast run cancellation (`_run_cancellable`).

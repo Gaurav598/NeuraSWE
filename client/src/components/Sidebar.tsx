@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { LayoutDashboard, ListChecks, FolderGit2, BarChart3, Bot, CircleDot } from "lucide-react";
+import { useHealth } from "../api/client";
 
 const links = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -10,6 +11,29 @@ const links = [
 ];
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const { data: health, isError } = useHealth();
+  const isOk = !isError && health?.status === "ok";
+  const isDegraded = !isError && health && health.status !== "ok";
+  const statusDot = isError
+    ? "bg-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.65)]"
+    : isDegraded
+      ? "bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.65)]"
+      : isOk
+        ? "bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.7)]"
+        : "bg-slate-500";
+  const statusText = isError
+    ? "API Offline"
+    : isDegraded
+      ? "Service Degraded"
+      : isOk
+        ? "All Systems Ready"
+        : "Checking health…";
+  const serviceSummary = health?.services
+    ? Object.entries(health.services)
+        .map(([k, v]) => `${k}: ${v ? "ok" : "down"}`)
+        .join(" · ")
+    : "ReAct Loop · RAG · Docker Sandbox";
+
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-line/80 bg-panel/95 backdrop-blur-md">
       <div className="flex items-center gap-3 px-5 py-6">
@@ -62,12 +86,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
 
       <div className="mt-auto border-t border-line/70 p-4">
-        <div className="rounded-xl border border-line/80 bg-ink/60 px-3.5 py-3">
+        <div
+          className="rounded-xl border border-line/80 bg-ink/60 px-3.5 py-3"
+          title={serviceSummary}
+        >
           <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.7)]" />
-            Runtime Ready
+            <span className={`h-2 w-2 shrink-0 rounded-full ${statusDot}`} />
+            <span className="truncate">{statusText}</span>
           </div>
-          <div className="mt-1 text-[11px] text-slate-500">
+          <div className="mt-1 truncate text-[11px] text-slate-500">
             ReAct Loop · RAG · Docker Sandbox
           </div>
         </div>

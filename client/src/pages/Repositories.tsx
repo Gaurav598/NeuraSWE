@@ -42,7 +42,14 @@ export function Repositories() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-50">Repositories</h1>
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-50">Repositories</h1>
+          {repos && (
+            <span className="rounded-full border border-line bg-panel2 px-2.5 py-0.5 text-xs font-medium text-slate-400 tabular-nums">
+              {repos.length}
+            </span>
+          )}
+        </div>
         <p className="mt-1 text-sm text-slate-500">
           Connect GitHub repositories for RAG code indexing and autonomous runs.
         </p>
@@ -57,7 +64,13 @@ export function Repositories() {
 
       <div className="surface-card p-5">
         <h3 className="mb-3 text-sm font-semibold text-slate-200">Connect a repository</h3>
-        <div className="flex flex-wrap items-center gap-3">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            connect();
+          }}
+          className="flex flex-wrap items-center gap-3"
+        >
           <input
             value={owner}
             onChange={(e) => setOwner(e.target.value)}
@@ -71,10 +84,10 @@ export function Repositories() {
             placeholder="repo name"
             className="input-dark min-w-[200px]"
           />
-          <button onClick={connect} disabled={busy} className="btn-primary py-2.5">
+          <button type="submit" disabled={busy} className="btn-primary py-2.5">
             <Plus className="h-4 w-4" /> Connect & index
           </button>
-        </div>
+        </form>
       </div>
 
       <div className="space-y-3">
@@ -148,7 +161,13 @@ function ManualTrigger({ repoId, onError }: { repoId: string; onError: (msg: str
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        trigger();
+      }}
+      className="flex items-center gap-2"
+    >
       <input
         value={num}
         onChange={(e) => setNum(e.target.value)}
@@ -156,10 +175,10 @@ function ManualTrigger({ repoId, onError }: { repoId: string; onError: (msg: str
         inputMode="numeric"
         className="input-dark w-24 py-1.5 text-xs"
       />
-      <button onClick={trigger} disabled={busy} className="btn-success py-1.5">
+      <button type="submit" disabled={busy} className="btn-success py-1.5">
         <Play className="h-3 w-3" />
         {busy ? "Starting…" : "Run"}
       </button>
-    </div>
+    </form>
   );
 }
