@@ -137,7 +137,7 @@ function buildAgentStates(steps: Step[], live: LiveStep[]): AgentState[] {
     const name = event.agent_name || agentForTool(event.tool);
     const state = states.get(name);
     if (!state) continue;
-    if (event.type === "observe" || event.type === "done") {
+    if (event.type === "observe" || event.type === "done" || (event.type === "setup" && event.status === "complete")) {
       state.status = "complete";
     } else {
       state.status = "executing";
@@ -164,7 +164,7 @@ function detailForEvent(event: LiveStep): string {
   if (event.type === "act" && event.tool) return `${labelForTool(event.tool)} in progress.`;
   if (event.type === "creating_pr") return "Creating pull request.";
   if (event.type === "done") return event.observation || "Done.";
-  if (event.type === "setup") return "Preparing sandbox and baseline tests.";
+  if (event.type === "setup") return event.observation || "Preparing sandbox and baseline tests.";
   if (event.type === "observe" && event.tool) return `${labelForTool(event.tool)} completed.`;
   return event.observation || "Working.";
 }

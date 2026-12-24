@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import re
 import shlex
+from collections.abc import Awaitable, Callable
 
 from app.config import settings
 from app.sandbox.local import LocalSandbox
@@ -48,17 +49,31 @@ class SandboxManager:
     def mode(self) -> str:
         return "local" if self._use_local else "docker"
 
-    async def create(self, *, clone_url: str | None, branch: str | None = None) -> Sandbox:
+    async def create(
+        self,
+        *,
+        clone_url: str | None,
+        branch: str | None = None,
+        on_status: Callable[[str], Awaitable[None]] | None = None,
+    ) -> Sandbox:
         """Create a sandbox and clone *clone_url* into it (if provided)."""
+        if on_status:
+            await on_status("Creating isolated sandbox environment…")
         if self._use_local:
             sandbox: Sandbox = await LocalSandbox.create()
         else:
             sandbox = await self._create_docker()
 
-        if clone_url:
-            await self._clone(sandbox, clone_url, branch)
-            await self._install_deps(sandbox)
-        return sandbox
+        try:
+            if clone_url:
+                if on_status:
+                    await on_status("Cloning repository into sandbox…")
+                await self._clone(sandbox, clone_url, branch)
+                await self._install_deps(sandbox, on_status=on_status)
+            return sandbox
+        except BaseException:
+            await self.destroy(sandbox)
+            raise
 
     async def _create_docker(self) -> Sandbox:
         from app.sandbox.docker_sandbox import DockerSandbox
@@ -100,7 +115,12 @@ class SandboxManager:
             if not checkout.ok:
                 log.warning("branch_checkout_warning", branch=branch, stderr=_redact(checkout.stderr[:300]))
 
-    async def _install_deps(self, sandbox: Sandbox) -> None:
+    async def _install_deps(
+        self,
+        sandbox: Sandbox,
+        *,
+        on_status: Callable[[str], Awaitable[None]] | None = None,
+    ) -> None:
         """Best-effort dependency install across root and common app subdirectories."""
         python_dirs = (".", "backend", "server", "api")
         for pkg_dir in python_dirs:
@@ -108,35 +128,43 @@ class SandboxManager:
             pyproj_path = "pyproject.toml" if pkg_dir == "." else f"{pkg_dir}/pyproject.toml"
             prefix = "" if pkg_dir == "." else f"cd {shlex.quote(pkg_dir)} && "
             if await sandbox.file_exists(req_path):
+                if on_status:
+                    await on_status(f"Installing Python dependencies ({req_path})…")
                 log.info("installing_pip_deps", path=req_path)
                 res = await sandbox.exec(
-                    f"{prefix}(pip install --prefer-binary -r requirements.txt --break-system-packages || "
-                    "pip install --prefer-binary -r requirements.txt)",
-                    timeout=240,
+                    f"{prefix}EXTRA=''; "
+                    "python3 -m pip install --help 2>&1 | grep -q -- '--break-system-packages' && EXTRA='--break-system-packages'; "
+                    "PIP_DISABLE_PIP_VERSION_CHECK=1 python3 -m pip install --no-input --prefer-binary -q $EXTRA -r requirements.txt",
+                    timeout=150,
                 )
                 if not res.ok:
-                    log.warning("pip_install_warning", path=req_path, stderr=_redact(res.stderr[-300:]))
+                    log.warning("pip_install_warning", path=req_path, stderr=_redact((res.stderr or res.stdout)[-300:]))
                 break
             if await sandbox.file_exists(pyproj_path):
+                if on_status:
+                    await on_status(f"Installing Python package ({pyproj_path})…")
                 log.info("installing_pyproject_deps", path=pyproj_path)
                 res = await sandbox.exec(
-                    f"{prefix}(pip install --prefer-binary -e . --break-system-packages || "
-                    "pip install --prefer-binary -e .)",
-                    timeout=240,
+                    f"{prefix}EXTRA=''; "
+                    "python3 -m pip install --help 2>&1 | grep -q -- '--break-system-packages' && EXTRA='--break-system-packages'; "
+                    "PIP_DISABLE_PIP_VERSION_CHECK=1 python3 -m pip install --no-input --prefer-binary -q $EXTRA -e .",
+                    timeout=150,
                 )
                 if not res.ok:
-                    log.warning("pyproject_install_warning", path=pyproj_path, stderr=_redact(res.stderr[-300:]))
+                    log.warning("pyproject_install_warning", path=pyproj_path, stderr=_redact((res.stderr or res.stdout)[-300:]))
                 break
 
         js_dirs = (".", "client", "frontend", "web")
         for pkg_dir in js_dirs:
             pkg_json = "package.json" if pkg_dir == "." else f"{pkg_dir}/package.json"
             if await sandbox.file_exists(pkg_json):
+                if on_status:
+                    await on_status(f"Installing Node dependencies ({pkg_json})…")
                 prefix = "" if pkg_dir == "." else f"cd {shlex.quote(pkg_dir)} && "
                 log.info("installing_npm_deps", path=pkg_json)
-                res = await sandbox.exec(f"{prefix}npm install --no-audit --no-fund", timeout=180)
+                res = await sandbox.exec(f"{prefix}npm install --no-audit --no-fund --silent", timeout=150)
                 if not res.ok:
-                    log.warning("npm_install_warning", path=pkg_json, stderr=_redact(res.stderr[-300:]))
+                    log.warning("npm_install_warning", path=pkg_json, stderr=_redact((res.stderr or res.stdout)[-300:]))
                 break
 
     async def destroy(self, sandbox: Sandbox) -> None:

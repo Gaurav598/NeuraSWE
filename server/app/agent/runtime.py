@@ -89,11 +89,34 @@ class AgentRuntime:
         trajectory = Trajectory()
         branch = f"neuraswe/issue-{issue.number}"
 
-        sandbox = await self.sandbox_manager.create(clone_url=clone_url, branch=None)
+        async def on_setup_status(message: str) -> None:
+            await self._emit(
+                on_step,
+                {
+                    "type": "setup",
+                    "agent_name": "Planner",
+                    "status": "executing",
+                    "observation": message,
+                },
+            )
+
+        await self._raise_if_stopped(should_stop)
+        try:
+            create_coro = self.sandbox_manager.create(
+                clone_url=clone_url,
+                branch=None,
+                on_status=on_setup_status,
+            )
+        except TypeError:
+            # Backward-compatible with test FakeSandboxManager stubs.
+            create_coro = self.sandbox_manager.create(clone_url=clone_url, branch=None)
+
+        sandbox = await self._run_cancellable(create_coro, should_stop)
         ctx = ToolContext(sandbox=sandbox, code_search=code_search)
 
         try:
             await self._raise_if_stopped(should_stop)
+            await on_setup_status("Running baseline test suite…")
             # Baseline tests + working branch.
             baseline = await self._run_cancellable(self._baseline(ctx), should_stop)
             await self._raise_if_stopped(should_stop)
@@ -102,7 +125,17 @@ class AgentRuntime:
             await self._raise_if_stopped(should_stop)
             await sandbox.exec(f"git checkout -b {branch}")
 
-            await self._emit(on_step, {"type": "setup", "baseline": baseline, "branch": branch})
+            await self._emit(
+                on_step,
+                {
+                    "type": "setup",
+                    "agent_name": "Planner",
+                    "status": "complete",
+                    "observation": "Sandbox ready — starting reasoning loop.",
+                    "baseline": baseline,
+                    "branch": branch,
+                },
+            )
             await self._raise_if_stopped(should_stop)
 
             system_prompt = self.prompt_builder.system_prompt()
