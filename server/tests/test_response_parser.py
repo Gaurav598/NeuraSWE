@@ -103,3 +103,47 @@ def test_json_mode_top_level_tool_object():
     assert parsed.action is not None
     assert parsed.action.tool == "git_diff"
     assert parsed.action.args == {}
+
+
+def test_recovers_missing_backslash_quote_inside_code_string():
+    # Regression from Issue #5 Step 15 where Gemini dropped one backslash in update_data[\"name"]
+    text = (
+        '{"thought": "Update auth_service.py to reject empty names.", '
+        '"action": {"tool": "edit_file", "args": {'
+        '"new_text": "        update_data = {}\\n        if name is not None:\\n'
+        '            update_data[\\"name\\"] = name", '
+        '"old_text": "        update_data = {}\\n        if name:\\n'
+        '            update_data[\\"name"] = name", '
+        '"path": "backend/app/services/auth_service.py"}}}'
+    )
+    parsed = parse_response(text)
+    assert parsed.action is not None
+    assert parsed.action.tool == "edit_file"
+    assert parsed.action.args["path"] == "backend/app/services/auth_service.py"
+    assert 'update_data["name"] = name' in parsed.action.args["old_text"]
+
+
+def test_recovers_unescaped_quotes_inside_thought_string():
+    # Regression from Issue #5 Step 14 where thought contained unescaped `""`
+    text = (
+        '{"thought": "If `name` is `""`, `if name:` evaluates to False. Let us edit it.", '
+        '"action": {"tool": "edit_file", "args": {'
+        '"path": "backend/app/services/auth_service.py", '
+        '"old_text": "if name:", "new_text": "if name is not None:"}}}'
+    )
+    parsed = parse_response(text)
+    assert parsed.action is not None
+    assert parsed.action.tool == "edit_file"
+    assert parsed.action.args["path"] == "backend/app/services/auth_service.py"
+    assert '""' in parsed.thought
+
+
+def test_fenced_json_mode_and_raw_newlines():
+    text = (
+        '```json\n{"thought": "Edit file",\n'
+        '"action": {"tool": "create_file", "args": {"path": "a.py", "content": "x = 1\ny = 2"}}}\n```'
+    )
+    parsed = parse_response(text)
+    assert parsed.action is not None
+    assert parsed.action.tool == "create_file"
+    assert parsed.action.args["content"] == "x = 1\ny = 2"

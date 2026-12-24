@@ -27,7 +27,7 @@ from app.utils.logger import get_logger
 
 log = get_logger("agent.runtime")
 
-MAX_PARSE_FAILURES = 3
+MAX_PARSE_FAILURES = 4
 MAX_UNSUPPORTED_TOOL_FAILURES = 2
 
 
@@ -184,16 +184,19 @@ class AgentRuntime:
                 # Handle parse failures / control actions.
                 if action is None:
                     parse_failures += 1
+                    safe_thought = thought if thought != "(no explicit reasoning)" else "Retrying malformed tool call."
                     observation = (
                         f"Could not parse an ACTION ({parsed.parse_error}). "
-                        "Your previous output was invalid or truncated. Keep your thought concise (1-2 sentences) "
-                        'and respond with ONE complete valid JSON object: {"thought":"...","action":{"tool":"...","args":{}}}.'
+                        "Your previous output had invalid or truncated JSON. Keep your thought concise (1-2 sentences), "
+                        'escape any double quotes (\\") inside code strings, include all required tool arguments, '
+                        'and respond with ONE complete valid JSON object: '
+                        '{"thought":"...","action":{"tool":"edit_file","args":{"path":"...","old_text":"...","new_text":"..."}}}.'
                     )
                     trajectory.add(
-                        TrajectoryStep(step_num, thought, None, observation, token_count=token_count)
+                        TrajectoryStep(step_num, safe_thought, None, observation, token_count=token_count)
                     )
                     await self._raise_if_stopped(should_stop)
-                    await self._persist_step(on_step, step_num, agent_name, thought, None, observation,
+                    await self._persist_step(on_step, step_num, agent_name, safe_thought, None, observation,
                                              step_started, token_count)
                     if parse_failures >= MAX_PARSE_FAILURES:
                         return self._result(

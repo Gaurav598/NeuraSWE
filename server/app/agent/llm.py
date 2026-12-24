@@ -197,15 +197,22 @@ class OpenAICompatibleChat:
         max_tokens: int = 1024,
     ) -> str:
         # Align the trailing format instruction with JSON mode.
+        json_instruction = (
+            'Respond with ONLY one valid JSON object: '
+            '{"thought":"concise reasoning","action":{"tool":"tool_name","args":{"arg_name":"value"}}}. '
+            'Always include all required tool arguments in "args" (use {} only for zero-arg tools like git_diff or submit_solution), '
+            'and properly escape double quotes (\\") inside JSON strings.'
+        )
         aligned_user = user.replace(
             "Respond with exactly one THOUGHT line and one ACTION line (JSON).",
-            'Respond with ONLY one valid JSON object: {"thought":"reasoning","action":{"tool":"tool_name","args":{}}}.',
+            json_instruction,
         )
         return await self._chat(
             system=(
                 system
                 + "\n\nFor this request, return ONLY one valid JSON object in this shape: "
-                '{"thought":"reasoning","action":{"tool":"tool_name","args":{}}}.'
+                '{"thought":"concise reasoning","action":{"tool":"tool_name","args":{"arg_name":"value"}}}. '
+                'Always include required arguments inside "args", and escape double quotes (\\") inside JSON strings.'
             ),
             user=aligned_user,
             temperature=temperature,
@@ -278,6 +285,18 @@ class OpenAICompatibleChat:
             raise RateLimited(self.name, retry_after=_parse_retry_after(resp))
         if resp.status_code in (401, 403):
             raise AuthError(f"{self.name}: provider rejected the API key ({resp.status_code})")
+        if resp.status_code == 400 and "response_format" in payload:
+            # Some OpenAI-compatible providers (notably Groq with reasoning models)
+            # reject response_format=json_object with 400 json_validate_failed.
+            # Retry once without response_format; our response_parser handles plain text/JSON.
+            log.warning(
+                "llm_json_mode_rejected_retrying_plain",
+                provider=self.name,
+                model=self.model,
+                detail=resp.text[:300],
+            )
+            plain_payload = {k: v for k, v in payload.items() if k != "response_format"}
+            return await self._request(plain_payload, api_key)
         if resp.status_code >= 500:
             raise _Transient(f"{self.name}: provider {resp.status_code}")
         resp.raise_for_status()

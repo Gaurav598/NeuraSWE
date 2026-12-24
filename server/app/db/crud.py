@@ -67,6 +67,18 @@ async def set_index_status(
     await session.flush()
 
 
+async def has_active_runs_for_repository(session: AsyncSession, repo_id: str) -> bool:
+    stmt = (
+        select(func.count())
+        .select_from(Run)
+        .where(
+            Run.repository_id == repo_id,
+            Run.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]),
+        )
+    )
+    return (await session.execute(stmt)).scalar_one() > 0
+
+
 # --------------------------------------------------------------------------- #
 # Runs
 # --------------------------------------------------------------------------- #

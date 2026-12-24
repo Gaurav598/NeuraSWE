@@ -11,7 +11,7 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
-import type { LiveStep, Step } from "../types";
+import type { LiveStep, RunStatus, Step } from "../types";
 
 const AGENTS: { name: string; role: string; icon: ComponentType<{ className?: string }> }[] = [
   { name: "Planner", role: "Strategy", icon: Compass },
@@ -30,8 +30,18 @@ type AgentState = {
   detail: string;
 };
 
-export function AgentActivity({ steps, live }: { steps: Step[]; live: LiveStep[] }) {
-  const states = buildAgentStates(steps, live);
+export function AgentActivity({
+  steps,
+  live,
+  runStatus,
+  hasPr,
+}: {
+  steps: Step[];
+  live: LiveStep[];
+  runStatus?: RunStatus;
+  hasPr?: boolean;
+}) {
+  const states = buildAgentStates(steps, live, runStatus, hasPr);
   const completedCount = states.filter((s) => s.status === "complete").length;
   const activeCount = states.filter((s) => s.status === "executing").length;
 
@@ -117,13 +127,19 @@ export function AgentActivity({ steps, live }: { steps: Step[]; live: LiveStep[]
   );
 }
 
-function buildAgentStates(steps: Step[], live: LiveStep[]): AgentState[] {
+function buildAgentStates(
+  steps: Step[],
+  live: LiveStep[],
+  runStatus?: RunStatus,
+  hasPr?: boolean
+): AgentState[] {
   const states = new Map<string, AgentState>(
     AGENTS.map((a) => [
       a.name,
       { ...a, status: "waiting", detail: "Waiting for assigned work." },
     ])
   );
+  const completedFromSteps = new Set<string>();
 
   for (const step of steps) {
     const name = step.agent_name || agentForTool(step.tool_name);
@@ -131,18 +147,66 @@ function buildAgentStates(steps: Step[], live: LiveStep[]): AgentState[] {
     if (!state) continue;
     state.status = "complete";
     state.detail = detailForStep(step);
+    completedFromSteps.add(name);
   }
 
   for (const event of live) {
     const name = event.agent_name || agentForTool(event.tool);
     const state = states.get(name);
     if (!state) continue;
-    if (event.type === "observe" || event.type === "done" || (event.type === "setup" && event.status === "complete")) {
+    if (
+      event.type === "observe" ||
+      event.type === "done" ||
+      (event.type === "setup" && event.status === "complete")
+    ) {
       state.status = "complete";
     } else {
       state.status = "executing";
     }
     state.detail = detailForEvent(event);
+  }
+
+  // Once reasoning steps have started, Planner's setup/strategy phase is complete
+  // even after a page reload when ephemeral setup socket events are gone.
+  const planner = states.get("Planner");
+  if (planner && steps.length > 0 && planner.status === "waiting") {
+    planner.status = "complete";
+    planner.detail = "Sandbox ready — reasoning started.";
+  }
+
+  // On SOLVED runs, submit_solution runs verification tests and git diff internally
+  // even if the agent did not invoke standalone run_tests / git_diff steps.
+  if (runStatus === "SOLVED") {
+    const solvedDefaults: Record<string, string> = {
+      Planner: "Issue analyzed and plan completed.",
+      Researcher: "Relevant codebase context inspected.",
+      Coder: "Code changes implemented.",
+      Tester: "Tests verified during submission.",
+      Reviewer: "Diff validated before PR creation.",
+      "PR Agent": hasPr ? "Pull request created." : "Solution submitted.",
+    };
+    for (const [name, fallbackDetail] of Object.entries(solvedDefaults)) {
+      const state = states.get(name);
+      if (!state) continue;
+      if (state.status !== "complete") {
+        state.status = "complete";
+        state.detail = fallbackDetail;
+      } else if (name === "PR Agent" && hasPr && state.detail === "submit solution completed.") {
+        state.detail = "Pull request created.";
+      }
+    }
+  } else if (runStatus === "FAILED" || runStatus === "TIMEOUT") {
+    // Terminal run: never leave a card spinning in "executing".
+    for (const state of states.values()) {
+      if (state.status === "executing") {
+        if (completedFromSteps.has(state.name)) {
+          state.status = "complete";
+        } else {
+          state.status = "waiting";
+          state.detail = "Stopped before completion.";
+        }
+      }
+    }
   }
 
   return AGENTS.map((a) => states.get(a.name)!);
@@ -154,19 +218,34 @@ function StatusIcon({ status }: { status: AgentState["status"] }) {
   return <CircleDashed className="h-4 w-4 shrink-0 text-slate-600" />;
 }
 
+function sanitizeDetail(text: string | null | undefined, fallback: string): string {
+  const trimmed = (text || "").trim();
+  if (!trimmed) return fallback;
+  if (
+    trimmed.startsWith("{") ||
+    trimmed.startsWith("```") ||
+    trimmed.startsWith("Could not parse an ACTION")
+  ) {
+    return fallback;
+  }
+  return trimmed;
+}
+
 function detailForStep(step: Step): string {
   if (step.tool_name) return `${labelForTool(step.tool_name)} completed.`;
-  return step.thought || "Step completed.";
+  return sanitizeDetail(step.thought, "Strategy & next step planned.");
 }
 
 function detailForEvent(event: LiveStep): string {
-  if (event.type === "think") return event.thought || "Thinking through the next action.";
+  if (event.type === "think") {
+    return sanitizeDetail(event.thought, "Thinking through the next action.");
+  }
   if (event.type === "act" && event.tool) return `${labelForTool(event.tool)} in progress.`;
   if (event.type === "creating_pr") return "Creating pull request.";
-  if (event.type === "done") return event.observation || "Done.";
-  if (event.type === "setup") return event.observation || "Preparing sandbox and baseline tests.";
+  if (event.type === "done") return sanitizeDetail(event.observation, "Done.");
+  if (event.type === "setup") return sanitizeDetail(event.observation, "Preparing sandbox and baseline tests.");
   if (event.type === "observe" && event.tool) return `${labelForTool(event.tool)} completed.`;
-  return event.observation || "Working.";
+  return sanitizeDetail(event.observation, "Working.");
 }
 
 function agentForTool(tool?: string | null): string {

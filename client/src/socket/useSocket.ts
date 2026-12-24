@@ -97,3 +97,72 @@ export function useLiveRun(runId: string | undefined) {
 
   return { events, connected, liveStatus, completed };
 }
+
+export interface LiveRunSummaryPatch {
+  status?: string;
+  step?: number;
+  pr_url?: string;
+}
+
+/** Subscribe to global run updates so RunsList shows live step counts & status transitions. */
+export function useLiveRunsSummary(enabled: boolean, onRunComplete?: () => void) {
+  const [patches, setPatches] = useState<Record<string, LiveRunSummaryPatch>>({});
+
+  useEffect(() => {
+    if (!enabled) return;
+    const socket = getSocket();
+
+    const onConnect = () => {
+      socket.emit("subscribe_global", {});
+    };
+    const onStep = (e: LiveStep) => {
+      if (!e.run_id) return;
+      if (typeof e.step === "number") {
+        setPatches((prev) => {
+          const cur = prev[e.run_id] ?? {};
+          const nextStep = Math.max(cur.step ?? 0, e.step ?? 0);
+          if (cur.step === nextStep && cur.status === (cur.status || "RUNNING")) return prev;
+          return {
+            ...prev,
+            [e.run_id]: { ...cur, status: cur.status || "RUNNING", step: nextStep },
+          };
+        });
+      }
+    };
+    const onStatus = (e: { run_id: string; status: string }) => {
+      if (!e.run_id || !e.status) return;
+      setPatches((prev) => ({
+        ...prev,
+        [e.run_id]: { ...(prev[e.run_id] ?? {}), status: e.status },
+      }));
+    };
+    const onComplete = (e: { run_id: string; status: string; pr_url?: string }) => {
+      if (!e.run_id) return;
+      setPatches((prev) => ({
+        ...prev,
+        [e.run_id]: {
+          ...(prev[e.run_id] ?? {}),
+          status: e.status,
+          pr_url: e.pr_url,
+        },
+      }));
+      onRunComplete?.();
+    };
+
+    socket.on("connect", onConnect);
+    socket.on("agent:step", onStep);
+    socket.on("run:status", onStatus);
+    socket.on("run:complete", onComplete);
+    if (socket.connected) onConnect();
+
+    return () => {
+      socket.emit("unsubscribe_global", {});
+      socket.off("connect", onConnect);
+      socket.off("agent:step", onStep);
+      socket.off("run:status", onStatus);
+      socket.off("run:complete", onComplete);
+    };
+  }, [enabled, onRunComplete]);
+
+  return patches;
+}

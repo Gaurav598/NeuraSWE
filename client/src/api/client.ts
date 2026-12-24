@@ -32,15 +32,20 @@ export function useRuns(params: { repository_id?: string; status?: string; page?
   return useQuery<PaginatedRuns>({
     queryKey: ["runs", params],
     queryFn: async () => (await api.get("/api/runs", { params })).data,
-    refetchInterval: 5000,
+    refetchInterval: (query) => {
+      const items = query.state.data?.items ?? [];
+      const hasActive = items.some((r) => r.status === "QUEUED" || r.status === "RUNNING");
+      return hasActive ? 2000 : 5000;
+    },
   });
 }
 
-export function useRun(runId: string | undefined) {
+export function useRun(runId: string | undefined, isLive = false) {
   return useQuery<RunDetail>({
     queryKey: ["run", runId],
     queryFn: async () => (await api.get(`/api/runs/${runId}`)).data,
     enabled: !!runId,
+    refetchInterval: isLive ? 3000 : false,
   });
 }
 
@@ -90,4 +95,8 @@ export async function connectRepository(owner: string, name: string) {
 
 export async function reindexRepository(repoId: string) {
   return (await api.post(`/api/repositories/${repoId}/reindex`)).data;
+}
+
+export async function deleteRepository(repoId: string) {
+  return (await api.delete(`/api/repositories/${repoId}`)).data;
 }

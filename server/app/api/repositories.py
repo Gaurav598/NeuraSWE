@@ -21,6 +21,7 @@ from app.db.schemas import (
 )
 from app.github.client import GitHubClient
 from app.indexer.orchestrator import IndexOrchestrator
+from app.indexer.store import VectorStore
 from app.utils.logger import get_logger
 
 log = get_logger("api.repositories")
@@ -58,6 +59,27 @@ async def reindex(repo_id: str, session: AsyncSession = Depends(get_session)) ->
         raise HTTPException(status_code=404, detail="Repository not found")
     asyncio.create_task(_index_repo(repo.id, repo.owner, repo.name, repo.installation_id))
     return {"status": "indexing_started", "repo_id": repo_id}
+
+
+@router.delete("/{repo_id}")
+async def delete_repository(repo_id: str, session: AsyncSession = Depends(get_session)) -> dict[str, str]:
+    repo = await crud.get_repository(session, repo_id)
+    if repo is None:
+        raise HTTPException(status_code=404, detail="Repository not found")
+    if await crud.has_active_runs_for_repository(session, repo_id):
+        raise HTTPException(
+            status_code=409,
+            detail="Stop active runs for this repository before deleting it",
+        )
+
+    try:
+        await VectorStore().delete_collection(repo_id)
+    except Exception as exc:
+        log.warning("vector_collection_delete_failed", repo_id=repo_id, error=str(exc))
+
+    await session.delete(repo)
+    await session.commit()
+    return {"deleted": repo_id}
 
 
 @router.get("/{repo_id}/issues", response_model=PaginatedGitHubIssues)

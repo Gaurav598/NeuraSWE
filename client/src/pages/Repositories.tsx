@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, RefreshCw, Plus, FolderGit2, Play } from "lucide-react";
-import { useRepositories, connectRepository, reindexRepository, triggerManualRun } from "../api/client";
+import { AlertTriangle, RefreshCw, Plus, FolderGit2, Play, Trash2 } from "lucide-react";
+import {
+  useRepositories,
+  connectRepository,
+  reindexRepository,
+  deleteRepository,
+  triggerManualRun,
+} from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
 
 export function Repositories() {
@@ -11,6 +17,7 @@ export function Repositories() {
   const [owner, setOwner] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function connect() {
@@ -36,6 +43,28 @@ export function Repositories() {
       qc.invalidateQueries({ queryKey: ["repositories"] });
     } catch (error: any) {
       setActionError(error?.response?.data?.detail || "Unable to start re-indexing.");
+    }
+  }
+
+  async function removeRepo(repoId: string, fullName: string) {
+    if (
+      !window.confirm(
+        `Delete ${fullName}? This permanently removes the repository, its run history, and its search index.`
+      )
+    ) {
+      return;
+    }
+    setDeletingId(repoId);
+    setActionError(null);
+    try {
+      await deleteRepository(repoId);
+      qc.invalidateQueries({ queryKey: ["repositories"] });
+      qc.invalidateQueries({ queryKey: ["runs"] });
+      qc.invalidateQueries({ queryKey: ["stats"] });
+    } catch (error: any) {
+      setActionError(error?.response?.data?.detail || "Unable to delete repository.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -121,6 +150,15 @@ export function Repositories() {
                 <RefreshCw className="h-3.5 w-3.5" /> Re-index
               </button>
               <ManualTrigger repoId={r.id} onError={setActionError} />
+              <button
+                onClick={() => removeRepo(r.id, `${r.owner}/${r.name}`)}
+                disabled={deletingId === r.id}
+                title={`Delete ${r.owner}/${r.name}`}
+                className="btn-secondary py-1.5 hover:border-rose-500/40 hover:text-rose-200"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {deletingId === r.id ? "Deleting…" : "Delete"}
+              </button>
             </div>
           </div>
         ))}

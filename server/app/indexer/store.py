@@ -45,6 +45,17 @@ class VectorStore:
 
         await asyncio.to_thread(_do)
 
+    async def delete_collection(self, repo_id: str) -> None:
+        def _do() -> None:
+            client = self._get_client()
+            name = self._collection_name(repo_id)
+            try:
+                client.delete_collection(name)
+            except Exception:
+                pass
+
+        await asyncio.to_thread(_do)
+
     async def add_chunks(self, repo_id: str, chunks: list[CodeChunk]) -> None:
         embedded = [c for c in chunks if c.embedding is not None]
         if not embedded:

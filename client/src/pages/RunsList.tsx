@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, GitPullRequest, Square, Trash2 } from "lucide-react";
 import { deleteFailedRuns, deleteRun, stopActiveRuns, stopRun, useRuns } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
+import { formatRunDuration, useNow } from "../hooks/useElapsed";
+import { useLiveRunsSummary } from "../socket/useSocket";
 import type { RunStatus } from "../types";
 
 const STATUSES: (RunStatus | "")[] = ["", "QUEUED", "RUNNING", "SOLVED", "FAILED", "TIMEOUT"];
@@ -15,10 +17,16 @@ export function RunsList() {
   const queryClient = useQueryClient();
   const { data, isLoading } = useRuns({ status: status || undefined, page });
 
-  const refreshRuns = () => {
+  const refreshRuns = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["runs"] });
     queryClient.invalidateQueries({ queryKey: ["stats"] });
-  };
+  }, [queryClient]);
+
+  const hasActiveRuns = Boolean(
+    data?.items.some((r) => r.status === "QUEUED" || r.status === "RUNNING")
+  );
+  const livePatches = useLiveRunsSummary(hasActiveRuns, refreshRuns);
+  const nowMs = useNow(hasActiveRuns);
 
   const stopOne = useMutation({
     mutationFn: stopRun,
@@ -140,6 +148,16 @@ export function RunsList() {
                 </tr>
               )}
               {data?.items.map((r) => {
+                const live = livePatches[r.id];
+                const displayStatus = (live?.status || r.status) as RunStatus;
+                const isLive = displayStatus === "QUEUED" || displayStatus === "RUNNING";
+                const displaySteps = Math.max(r.total_steps, live?.step ?? 0);
+                const displayDuration = formatRunDuration(
+                  r.duration_ms,
+                  r.created_at,
+                  isLive,
+                  nowMs
+                );
                 const keyLabel =
                   r.source === "jira" && r.external_issue_key
                     ? r.external_issue_key
@@ -160,11 +178,18 @@ export function RunsList() {
                       </div>
                     </td>
                     <td className="px-5 py-3.5">
-                      <StatusBadge status={r.status} />
+                      <StatusBadge status={displayStatus} />
                     </td>
-                    <td className="px-5 py-3.5 text-slate-300 tabular-nums">{r.total_steps}</td>
+                    <td className="px-5 py-3.5 text-slate-300 tabular-nums">{displaySteps}</td>
                     <td className="px-5 py-3.5 text-slate-400 tabular-nums">
-                      {r.duration_ms ? `${(r.duration_ms / 1000).toFixed(1)}s` : "—"}
+                      {isLive ? (
+                        <span className="inline-flex items-center gap-1.5 text-blue-300">
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-blue-400" />
+                          {displayDuration}
+                        </span>
+                      ) : (
+                        displayDuration
+                      )}
                     </td>
                     <td className="px-5 py-3.5">
                       {r.pr_url ? (
@@ -181,7 +206,7 @@ export function RunsList() {
                       )}
                     </td>
                     <td className="px-5 py-3.5 text-right">
-                      {r.status === "QUEUED" || r.status === "RUNNING" ? (
+                      {isLive ? (
                         <button
                           disabled={stopOne.isPending}
                           onClick={() => {

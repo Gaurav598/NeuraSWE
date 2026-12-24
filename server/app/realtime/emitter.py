@@ -53,6 +53,17 @@ async def unsubscribe(sid: str, data: dict) -> None:
         await sio.leave_room(sid, f"run:{run_id}")
 
 
+@sio.on("subscribe_global")
+async def subscribe_global(sid: str, data: dict | None = None) -> None:  # noqa: ARG001
+    await sio.enter_room(sid, "global")
+    await sio.emit("subscribed_global", {}, to=sid)
+
+
+@sio.on("unsubscribe_global")
+async def unsubscribe_global(sid: str, data: dict | None = None) -> None:  # noqa: ARG001
+    await sio.leave_room(sid, "global")
+
+
 async def emit_run_event(run_id: str, event: str, payload: dict) -> None:
     """Emit *event* to everyone subscribed to *run_id* (and a global feed)."""
     enriched = {"run_id": run_id, **payload}

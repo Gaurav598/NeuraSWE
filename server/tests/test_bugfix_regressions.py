@@ -202,3 +202,71 @@ async def test_git_diff_excludes_virtualenvs():
     assert "':(exclude).venv'" in sb.commands[0]
     assert "':(exclude)**/.venv'" in sb.commands[0]
 
+
+@pytest.mark.asyncio
+async def test_openai_compatible_chat_retries_without_response_format_on_400():
+    import httpx
+    from app.agent.llm import OpenAICompatibleChat
+
+    seen_payloads: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        body = json.loads(request.content.decode())
+        seen_payloads.append(body)
+        if "response_format" in body:
+            return httpx.Response(400, json={"error": {"code": "json_validate_failed"}})
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {
+                            "content": '{"thought":"ok","action":{"tool":"git_diff","args":{}}}'
+                        },
+                    }
+                ]
+            },
+        )
+
+    client = OpenAICompatibleChat(
+        api_key="test-key",
+        model="openai/gpt-oss-20b",
+        base_url="https://api.groq.com/openai/v1",
+        transport=httpx.MockTransport(handler),
+        name="groq",
+        requests_per_minute=0,
+    )
+    out = await client.chat("sys", "usr")
+    assert "git_diff" in out
+    assert len(seen_payloads) == 2
+    assert "response_format" in seen_payloads[0]
+    assert "response_format" not in seen_payloads[1]
+
+
+@pytest.mark.asyncio
+async def test_delete_repository_blocks_active_runs_and_deletes_idle(monkeypatch):
+    from types import SimpleNamespace
+    from app.api import repositories as repo_api
+
+    fake_repo = SimpleNamespace(id="repo-123", owner="o", name="r")
+    session = AsyncMock()
+
+    monkeypatch.setattr(repo_api.crud, "get_repository", AsyncMock(return_value=fake_repo))
+    monkeypatch.setattr(repo_api.crud, "has_active_runs_for_repository", AsyncMock(return_value=True))
+    with pytest.raises(HTTPException) as exc:
+        await repo_api.delete_repository("repo-123", session=session)
+    assert exc.value.status_code == 409
+
+    delete_collection = AsyncMock()
+    monkeypatch.setattr(repo_api.crud, "has_active_runs_for_repository", AsyncMock(return_value=False))
+    monkeypatch.setattr(repo_api, "VectorStore", lambda: SimpleNamespace(delete_collection=delete_collection))
+
+    result = await repo_api.delete_repository("repo-123", session=session)
+    assert result == {"deleted": "repo-123"}
+    delete_collection.assert_awaited_once_with("repo-123")
+    session.delete.assert_awaited_once_with(fake_repo)
+    session.commit.assert_awaited_once()
+

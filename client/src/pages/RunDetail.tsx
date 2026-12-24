@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { deleteRun, stopRun, useRun } from "../api/client";
+import { formatRunDuration, useNow } from "../hooks/useElapsed";
 import { useLiveRun } from "../socket/useSocket";
 import { StatusBadge } from "../components/StatusBadge";
 import { ReasoningTimeline } from "../components/timeline/ReasoningTimeline";
@@ -29,8 +30,18 @@ export function RunDetail() {
   const navigate = useNavigate();
   const [actionError, setActionError] = useState<string | null>(null);
   const queryClient = useQueryClient();
-  const { data: run, isLoading, refetch } = useRun(id);
   const { events, connected, liveStatus, completed } = useLiveRun(id);
+  const [pollLive, setPollLive] = useState(false);
+  const { data: run, isLoading, refetch } = useRun(id, pollLive);
+
+  const rawDisplayStatus = completed?.status || liveStatus || run?.status;
+  const isCurrentlyLive = rawDisplayStatus === "RUNNING" || rawDisplayStatus === "QUEUED";
+
+  useEffect(() => {
+    setPollLive(isCurrentlyLive);
+  }, [isCurrentlyLive]);
+
+  const nowMs = useNow(isCurrentlyLive);
 
   const stop = useMutation({
     mutationFn: stopRun,
@@ -86,7 +97,12 @@ export function RunDetail() {
   const diff = lastDiffStep?.observation || "";
   const displayStatus = (completed?.status || liveStatus || run.status) as typeof run.status;
   const isLive = displayStatus === "RUNNING" || displayStatus === "QUEUED";
-  const visibleStepCount = Math.max(run.total_steps, run.steps.length);
+  const maxLiveStep = events.reduce(
+    (max, e) => (typeof e.step === "number" && e.step > max ? e.step : max),
+    0
+  );
+  const visibleStepCount = Math.max(run.total_steps, run.steps.length, maxLiveStep);
+  const displayDuration = formatRunDuration(run.duration_ms, run.created_at, isLive, nowMs);
   const issueLabel =
     run.source === "jira" && run.external_issue_key
       ? run.external_issue_key
@@ -201,7 +217,8 @@ export function RunDetail() {
           <MetaChip
             icon={<Clock className="h-3.5 w-3.5" />}
             label="Duration"
-            value={run.duration_ms ? `${(run.duration_ms / 1000).toFixed(1)}s` : "—"}
+            value={displayDuration}
+            live={isLive}
           />
           <MetaChip
             icon={<FlaskConical className="h-3.5 w-3.5" />}
@@ -220,7 +237,12 @@ export function RunDetail() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.95fr)]">
         {/* Primary column: Agent Activity + Reasoning Trace */}
         <div className="min-w-0 space-y-6">
-          <AgentActivity steps={run.steps} live={events} />
+          <AgentActivity
+            steps={run.steps}
+            live={events}
+            runStatus={displayStatus}
+            hasPr={Boolean(run.pr_url || completed?.pr_url)}
+          />
 
           <div className="surface-card p-5">
             <div className="mb-4 flex items-center justify-between gap-2">
@@ -292,11 +314,13 @@ function MetaChip({
   label,
   value,
   mono,
+  live,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
   mono?: boolean;
+  live?: boolean;
 }) {
   return (
     <div className="min-w-0 rounded-xl border border-line/70 bg-ink/50 px-3.5 py-2.5">
@@ -305,12 +329,13 @@ function MetaChip({
         <span className="truncate">{label}</span>
       </div>
       <div
-        className={`mt-1 truncate text-xs font-medium text-slate-200 tabular-nums ${
-          mono ? "font-mono" : ""
-        }`}
+        className={`mt-1 flex items-center gap-1.5 truncate text-xs font-medium tabular-nums ${
+          live ? "text-blue-300" : "text-slate-200"
+        } ${mono ? "font-mono" : ""}`}
         title={value}
       >
-        {value}
+        {live && <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-blue-400" />}
+        <span className="truncate">{value}</span>
       </div>
     </div>
   );
