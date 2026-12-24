@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { deleteRun, stopRun, useRun } from "../api/client";
+import { useConfirm } from "../components/ConfirmDialog";
+import { useToast } from "../components/Toast";
 import { formatRunDuration, useNow } from "../hooks/useElapsed";
 import { useLiveRun } from "../socket/useSocket";
 import { StatusBadge } from "../components/StatusBadge";
@@ -30,6 +32,8 @@ export function RunDetail() {
   const navigate = useNavigate();
   const [actionError, setActionError] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
+  const toast = useToast();
   const { events, connected, liveStatus, completed } = useLiveRun(id);
   const [pollLive, setPollLive] = useState(false);
   const { data: run, isLoading, refetch } = useRun(id, pollLive);
@@ -47,23 +51,33 @@ export function RunDetail() {
     mutationFn: stopRun,
     onSuccess: () => {
       setActionError(null);
+      toast.info("Run stopped.");
       queryClient.invalidateQueries({ queryKey: ["runs"] });
       queryClient.invalidateQueries({ queryKey: ["stats"] });
       queryClient.invalidateQueries({ queryKey: ["run", id] });
       refetch();
     },
-    onError: (error: any) => setActionError(error?.response?.data?.detail || "Unable to stop run."),
+    onError: (error: any) => {
+      const msg = error?.response?.data?.detail || "Unable to stop run.";
+      setActionError(msg);
+      toast.error(msg);
+    },
   });
 
   const deleteCurrent = useMutation({
     mutationFn: deleteRun,
     onSuccess: () => {
       setActionError(null);
+      toast.success("Run deleted.");
       queryClient.invalidateQueries({ queryKey: ["runs"] });
       queryClient.invalidateQueries({ queryKey: ["stats"] });
       navigate("/runs");
     },
-    onError: (error: any) => setActionError(error?.response?.data?.detail || "Unable to delete run."),
+    onError: (error: any) => {
+      const msg = error?.response?.data?.detail || "Unable to delete run.";
+      setActionError(msg);
+      toast.error(msg);
+    },
   });
 
   const observeCount = events.filter((e) => e.type === "observe").length;
@@ -174,8 +188,18 @@ export function RunDetail() {
             {isLive ? (
               <button
                 disabled={!id || stop.isPending}
-                onClick={() => {
+                onClick={async () => {
                   if (!id) return;
+                  const ok = await confirm({
+                    title: "Stop this run?",
+                    description:
+                      "The agent loop and sandbox for this issue will be stopped immediately.",
+                    target: `${issueLabel} · ${run.issue_title}`,
+                    confirmLabel: "Stop run",
+                    cancelLabel: "Keep running",
+                    tone: "warning",
+                  });
+                  if (!ok) return;
                   setActionError(null);
                   stop.mutate(id);
                 }}
@@ -187,8 +211,17 @@ export function RunDetail() {
             ) : (
               <button
                 disabled={!id || deleteCurrent.isPending}
-                onClick={() => {
+                onClick={async () => {
                   if (!id) return;
+                  const ok = await confirm({
+                    title: "Delete this run?",
+                    description:
+                      "This run and its full reasoning trace will be permanently removed.",
+                    target: `${issueLabel} · ${run.issue_title}`,
+                    confirmLabel: "Delete run",
+                    tone: "danger",
+                  });
+                  if (!ok) return;
                   setActionError(null);
                   deleteCurrent.mutate(id);
                 }}

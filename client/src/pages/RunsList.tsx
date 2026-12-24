@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, GitPullRequest, Square, Trash2 } from "lucide-react";
 import { deleteFailedRuns, deleteRun, stopActiveRuns, stopRun, useRuns } from "../api/client";
+import { useConfirm } from "../components/ConfirmDialog";
+import { useToast } from "../components/Toast";
 import { StatusBadge } from "../components/StatusBadge";
 import { formatRunDuration, useNow } from "../hooks/useElapsed";
 import { useLiveRunsSummary } from "../socket/useSocket";
@@ -15,6 +17,8 @@ export function RunsList() {
   const [page, setPage] = useState(1);
   const [actionError, setActionError] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
+  const toast = useToast();
   const { data, isLoading } = useRuns({ status: status || undefined, page });
 
   const refreshRuns = useCallback(() => {
@@ -32,33 +36,59 @@ export function RunsList() {
     mutationFn: stopRun,
     onSuccess: () => {
       setActionError(null);
+      toast.info("Run stopped.");
       refreshRuns();
     },
-    onError: (error: any) => setActionError(error?.response?.data?.detail || "Unable to stop run."),
+    onError: (error: any) => {
+      const msg = error?.response?.data?.detail || "Unable to stop run.";
+      setActionError(msg);
+      toast.error(msg);
+    },
   });
   const stopAll = useMutation({
     mutationFn: stopActiveRuns,
-    onSuccess: () => {
+    onSuccess: (stopped: unknown[]) => {
       setActionError(null);
+      const count = Array.isArray(stopped) ? stopped.length : 0;
+      toast.info(count > 0 ? `Stopped ${count} active ${count === 1 ? "run" : "runs"}.` : "No active runs to stop.");
       refreshRuns();
     },
-    onError: (error: any) => setActionError(error?.response?.data?.detail || "Unable to stop active runs."),
+    onError: (error: any) => {
+      const msg = error?.response?.data?.detail || "Unable to stop active runs.";
+      setActionError(msg);
+      toast.error(msg);
+    },
   });
   const deleteOne = useMutation({
     mutationFn: deleteRun,
     onSuccess: () => {
       setActionError(null);
+      toast.success("Run deleted.");
       refreshRuns();
     },
-    onError: (error: any) => setActionError(error?.response?.data?.detail || "Unable to delete run."),
+    onError: (error: any) => {
+      const msg = error?.response?.data?.detail || "Unable to delete run.";
+      setActionError(msg);
+      toast.error(msg);
+    },
   });
   const deleteFailed = useMutation({
     mutationFn: deleteFailedRuns,
-    onSuccess: () => {
+    onSuccess: (res: { deleted?: number }) => {
       setActionError(null);
+      const count = res?.deleted ?? 0;
+      toast.success(
+        count > 0
+          ? `Deleted ${count} failed/timed-out ${count === 1 ? "run" : "runs"}.`
+          : "No failed or timed-out runs to delete."
+      );
       refreshRuns();
     },
-    onError: (error: any) => setActionError(error?.response?.data?.detail || "Unable to delete failed runs."),
+    onError: (error: any) => {
+      const msg = error?.response?.data?.detail || "Unable to delete failed runs.";
+      setActionError(msg);
+      toast.error(msg);
+    },
   });
 
   return (
@@ -80,8 +110,16 @@ export function RunsList() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             disabled={stopAll.isPending}
-            onClick={() => {
-              if (!window.confirm("Stop all queued and running agent runs?")) return;
+            onClick={async () => {
+              const ok = await confirm({
+                title: "Stop all active runs?",
+                description:
+                  "Every queued and running agent job will be cancelled immediately. In-progress changes won't be submitted.",
+                confirmLabel: "Stop active runs",
+                cancelLabel: "Keep running",
+                tone: "warning",
+              });
+              if (!ok) return;
               setActionError(null);
               stopAll.mutate();
             }}
@@ -92,8 +130,15 @@ export function RunsList() {
           </button>
           <button
             disabled={deleteFailed.isPending}
-            onClick={() => {
-              if (!window.confirm("Permanently delete all failed and timed-out runs?")) return;
+            onClick={async () => {
+              const ok = await confirm({
+                title: "Delete failed runs?",
+                description:
+                  "All failed and timed-out runs along with their reasoning traces will be permanently removed.",
+                confirmLabel: "Delete failed runs",
+                tone: "danger",
+              });
+              if (!ok) return;
               setActionError(null);
               deleteFailed.mutate();
             }}
@@ -209,7 +254,17 @@ export function RunsList() {
                       {isLive ? (
                         <button
                           disabled={stopOne.isPending}
-                          onClick={() => {
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: "Stop this run?",
+                              description:
+                                "The agent loop and sandbox for this issue will be stopped immediately.",
+                              target: `${keyLabel} · ${r.issue_title || "Untitled issue"}`,
+                              confirmLabel: "Stop run",
+                              cancelLabel: "Keep running",
+                              tone: "warning",
+                            });
+                            if (!ok) return;
                             setActionError(null);
                             stopOne.mutate(r.id);
                           }}
@@ -220,7 +275,16 @@ export function RunsList() {
                       ) : (
                         <button
                           disabled={deleteOne.isPending}
-                          onClick={() => {
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: "Delete this run?",
+                              description:
+                                "This run and its full reasoning trace will be permanently removed.",
+                              target: `${keyLabel} · ${r.issue_title || "Untitled issue"}`,
+                              confirmLabel: "Delete run",
+                              tone: "danger",
+                            });
+                            if (!ok) return;
                             setActionError(null);
                             deleteOne.mutate(r.id);
                           }}

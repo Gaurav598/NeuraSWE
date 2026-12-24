@@ -9,11 +9,15 @@ import {
   deleteRepository,
   triggerManualRun,
 } from "../api/client";
+import { useConfirm } from "../components/ConfirmDialog";
+import { useToast } from "../components/Toast";
 import { StatusBadge } from "../components/StatusBadge";
 
 export function Repositories() {
   const { data: repos, isLoading } = useRepositories();
   const qc = useQueryClient();
+  const confirm = useConfirm();
+  const toast = useToast();
   const [owner, setOwner] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21,48 +25,61 @@ export function Repositories() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function connect() {
-    if (!owner.trim() || !name.trim()) return;
+    const trimmedOwner = owner.trim();
+    const trimmedName = name.trim();
+    if (!trimmedOwner || !trimmedName) return;
     setBusy(true);
     setActionError(null);
     try {
-      await connectRepository(owner.trim(), name.trim());
+      await connectRepository(trimmedOwner, trimmedName);
       setOwner("");
       setName("");
+      toast.success(`Connected ${trimmedOwner}/${trimmedName} — indexing started.`);
       qc.invalidateQueries({ queryKey: ["repositories"] });
     } catch (error: any) {
-      setActionError(error?.response?.data?.detail || "Unable to connect repository.");
+      const msg = error?.response?.data?.detail || "Unable to connect repository.";
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
   }
 
-  async function reindex(repoId: string) {
+  async function reindex(repoId: string, fullName: string) {
     setActionError(null);
     try {
       await reindexRepository(repoId);
+      toast.info(`Re-indexing started for ${fullName}.`);
       qc.invalidateQueries({ queryKey: ["repositories"] });
     } catch (error: any) {
-      setActionError(error?.response?.data?.detail || "Unable to start re-indexing.");
+      const msg = error?.response?.data?.detail || "Unable to start re-indexing.";
+      setActionError(msg);
+      toast.error(msg);
     }
   }
 
   async function removeRepo(repoId: string, fullName: string) {
-    if (
-      !window.confirm(
-        `Delete ${fullName}? This permanently removes the repository, its run history, and its search index.`
-      )
-    ) {
-      return;
-    }
+    const ok = await confirm({
+      title: "Delete repository?",
+      description:
+        "This permanently removes the repository, its run history, and its vector search index.",
+      target: fullName,
+      confirmLabel: "Delete repository",
+      tone: "danger",
+    });
+    if (!ok) return;
     setDeletingId(repoId);
     setActionError(null);
     try {
       await deleteRepository(repoId);
+      toast.success(`Deleted ${fullName}.`);
       qc.invalidateQueries({ queryKey: ["repositories"] });
       qc.invalidateQueries({ queryKey: ["runs"] });
       qc.invalidateQueries({ queryKey: ["stats"] });
     } catch (error: any) {
-      setActionError(error?.response?.data?.detail || "Unable to delete repository.");
+      const msg = error?.response?.data?.detail || "Unable to delete repository.";
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setDeletingId(null);
     }
@@ -146,7 +163,7 @@ export function Repositories() {
             </div>
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <StatusBadge status={r.index_status} />
-              <button onClick={() => reindex(r.id)} className="btn-secondary py-1.5">
+              <button onClick={() => reindex(r.id, `${r.owner}/${r.name}`)} className="btn-secondary py-1.5">
                 <RefreshCw className="h-3.5 w-3.5" /> Re-index
               </button>
               <ManualTrigger repoId={r.id} onError={setActionError} />

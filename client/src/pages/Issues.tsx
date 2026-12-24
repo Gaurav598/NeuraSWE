@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { AlertTriangle, ExternalLink, Loader2, Play, RefreshCw, Search } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { triggerManualRun, useRepositories, useRepositoryIssues } from "../api/client";
+import { useToast } from "../components/Toast";
 import { StatusBadge } from "../components/StatusBadge";
 import type { GitHubIssue, Repository } from "../types";
 
@@ -11,6 +12,7 @@ const PAGE_SIZE = 50;
 export function Issues() {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const toast = useToast();
   const { data: repos, isLoading: reposLoading } = useRepositories();
   const readyRepos = useMemo(() => repos?.filter((repo) => repo.index_status === "READY") ?? [], [repos]);
   const [repoId, setRepoId] = useState("");
@@ -44,9 +46,12 @@ export function Issues() {
     try {
       const run = await triggerManualRun(selectedRepoId, issue.number);
       qc.invalidateQueries({ queryKey: ["runs"] });
+      toast.success(`Started run for issue #${issue.number}.`);
       navigate(`/runs/${run.id}`);
     } catch (error: any) {
-      setActionError(error?.response?.data?.detail || "Unable to start a run for this issue.");
+      const msg = error?.response?.data?.detail || "Unable to start a run for this issue.";
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setSolvingIssue(null);
     }
