@@ -109,25 +109,28 @@ function ConfirmModal({
   const palette =
     tone === "danger"
       ? {
-          accent: "from-rose-500/20 via-rose-500/5 to-transparent",
-          iconBox: "border-rose-500/30 bg-rose-500/15 text-rose-300",
+          topBar: "bg-rose-500",
+          iconBox:
+            "border-rose-500/25 bg-rose-500/10 text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300",
           confirmBtn:
-            "inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500/50 bg-rose-500/20 px-4 py-2 text-xs font-semibold text-rose-100 transition hover:border-rose-400/70 hover:bg-rose-500/30 focus:outline-none focus:ring-2 focus:ring-rose-500/35",
+            "inline-flex items-center justify-center gap-2 rounded-xl border border-rose-600 bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 dark:border-rose-500/50 dark:bg-rose-500/20 dark:text-rose-100 dark:hover:border-rose-400/70 dark:hover:bg-rose-500/30",
           Icon: Trash2,
         }
       : tone === "warning"
         ? {
-            accent: "from-amber-500/20 via-amber-500/5 to-transparent",
-            iconBox: "border-amber-500/30 bg-amber-500/15 text-amber-300",
+            topBar: "bg-amber-500",
+            iconBox:
+              "border-amber-500/25 bg-amber-500/10 text-amber-600 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300",
             confirmBtn:
-              "inline-flex items-center justify-center gap-2 rounded-xl border border-amber-500/50 bg-amber-500/20 px-4 py-2 text-xs font-semibold text-amber-100 transition hover:border-amber-400/70 hover:bg-amber-500/30 focus:outline-none focus:ring-2 focus:ring-amber-500/35",
+              "inline-flex items-center justify-center gap-2 rounded-xl border border-amber-600 bg-amber-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 dark:border-amber-500/50 dark:bg-amber-500/20 dark:text-amber-100 dark:hover:border-amber-400/70 dark:hover:bg-amber-500/30",
             Icon: isStop ? Square : AlertTriangle,
           }
         : {
-            accent: "from-blue-500/20 via-blue-500/5 to-transparent",
-            iconBox: "border-blue-500/30 bg-blue-500/15 text-blue-300",
+            topBar: "bg-indigo-500",
+            iconBox:
+              "border-indigo-500/25 bg-indigo-500/10 text-indigo-600 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300",
             confirmBtn:
-              "inline-flex items-center justify-center gap-2 rounded-xl border border-blue-500/50 bg-blue-500/25 px-4 py-2 text-xs font-semibold text-blue-100 transition hover:border-blue-400/70 hover:bg-blue-500/35 focus:outline-none focus:ring-2 focus:ring-blue-500/35",
+              "inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-600 bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 dark:border-indigo-500/50 dark:bg-indigo-500/25 dark:text-indigo-100 dark:hover:border-indigo-400/70 dark:hover:bg-indigo-500/35",
             Icon: Info,
           };
 
@@ -135,7 +138,7 @@ function ConfirmModal({
 
   return (
     <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
@@ -144,42 +147,40 @@ function ConfirmModal({
         if (event.target === event.currentTarget) onCancel();
       }}
     >
-      <div className="animate-modal-in relative w-full max-w-md overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_24px_80px_-12px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.03)_inset]">
-        <div
-          className={`pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b ${palette.accent}`}
-        />
+      <div className="animate-modal-in relative w-full max-w-md overflow-hidden rounded-2xl border border-line bg-surface shadow-elevated">
+        <div className={`h-[3px] w-full ${palette.topBar}`} />
 
         <div className="relative p-6">
           <button
             type="button"
             onClick={onCancel}
             aria-label="Close dialog"
-            className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-500 transition hover:bg-panel2 hover:text-slate-200"
+            className="absolute right-4 top-4 rounded-lg p-1.5 text-muted transition hover:bg-surface2 hover:text-fg"
           >
             <X className="h-4 w-4" />
           </button>
 
           <div className="flex items-start gap-4 pr-6">
             <div
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${palette.iconBox}`}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${palette.iconBox}`}
             >
               <Icon className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
               <h2
                 id="confirm-dialog-title"
-                className="text-base font-semibold tracking-tight text-slate-50"
+                className="text-base font-semibold tracking-tight text-fg"
               >
                 {options.title}
               </h2>
               <p
                 id="confirm-dialog-desc"
-                className="mt-1.5 text-sm leading-relaxed text-slate-400"
+                className="mt-1.5 text-sm leading-relaxed text-muted"
               >
                 {options.description}
               </p>
               {options.target && (
-                <div className="mt-3 truncate rounded-lg border border-line/80 bg-ink/70 px-3 py-2 font-mono text-xs text-slate-200">
+                <div className="mt-3 truncate rounded-lg border border-line bg-code px-3 py-2 font-mono text-xs text-fg2">
                   {options.target}
                 </div>
               )}
@@ -191,7 +192,7 @@ function ConfirmModal({
               ref={cancelBtnRef}
               type="button"
               onClick={onCancel}
-              className="btn-secondary px-4 focus:outline-none focus:ring-2 focus:ring-slate-500/40"
+              className="btn-secondary px-4"
             >
               {options.cancelLabel ?? "Cancel"}
             </button>

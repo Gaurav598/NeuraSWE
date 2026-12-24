@@ -1,32 +1,36 @@
 import { useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { Menu, X, Bot } from "lucide-react";
 import { Sidebar } from "./Sidebar";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function Layout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const location = useLocation();
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-screen overflow-hidden bg-transparent text-fg">
       {/* Desktop sidebar */}
       <div className="hidden md:flex">
         <Sidebar />
       </div>
 
-      {/* Mobile drawer */}
+      {/* Mobile / tablet drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            className="animate-backdrop-in fixed inset-0 bg-slate-950/60 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative z-10 flex h-full">
+          <div className="relative z-10 flex h-full shadow-elevated">
             <Sidebar onNavigate={() => setMobileOpen(false)} />
             <button
+              type="button"
               onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-panel2 hover:text-slate-100"
+              className="absolute right-3 top-4 rounded-lg p-1.5 text-muted transition hover:bg-surface2 hover:text-fg"
               aria-label="Close navigation"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -34,24 +38,31 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Mobile header */}
-        <header className="flex items-center justify-between border-b border-line/80 bg-panel/90 px-4 py-3 backdrop-blur-sm md:hidden">
+        <header className="flex items-center justify-between border-b border-line bg-surface/90 px-4 py-3 backdrop-blur-md md:hidden">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500/25 to-emerald-500/20 ring-1 ring-blue-400/30">
-              <Bot className="h-4 w-4 text-blue-300" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-500/25 bg-indigo-500/10 text-indigo-600 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <Bot className="h-4 w-4" />
             </div>
-            <span className="text-sm font-semibold tracking-tight text-slate-100">NeuraSWE</span>
+            <span className="text-sm font-semibold tracking-tight text-fg">NeuraSWE</span>
           </div>
-          <button
-            onClick={() => setMobileOpen(true)}
-            className="rounded-lg border border-line p-2 text-slate-300 hover:bg-panel2"
-            aria-label="Open navigation"
-          >
-            <Menu className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle compact />
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-fg2 transition hover:bg-surface2"
+              aria-label="Open navigation"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+          </div>
         </header>
 
         <main className="min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1640px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div
+            key={location.pathname}
+            className="page-enter mx-auto w-full max-w-[1520px] px-4 py-6 sm:px-6 lg:px-10 lg:py-8"
+          >
             {children}
           </div>
         </main>

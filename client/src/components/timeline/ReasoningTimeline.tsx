@@ -26,7 +26,7 @@ export function ReasoningTimeline({
   const latestSetup = [...live].reverse().find((e) => e.type === "setup" && e.observation);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       {steps.map((s, idx) => (
         <Fragment key={s.id}>
           {s.thought && <ThinkStep step={s.step_number} thought={s.thought} />}
@@ -60,14 +60,15 @@ export function ReasoningTimeline({
       ))}
 
       {steps.length === 0 && inflight.length === 0 && (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line/80 bg-ink/40 px-6 py-12 text-center">
-          <div className="flex h-2.5 w-2.5 items-center justify-center">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-blue-400/80" />
-          </div>
-          <div className="text-sm font-medium text-slate-300">
+        <div className="flex flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-line bg-code/60 px-6 py-12 text-center">
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-400 opacity-75" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-indigo-500" />
+          </span>
+          <div className="text-sm font-medium text-fg2">
             {latestSetup?.observation || "Waiting for the agent to start reasoning…"}
           </div>
-          <div className="text-xs text-slate-500">
+          <div className="text-xs text-muted">
             Live setup, THINK, ACT, and OBSERVE events stream here automatically.
           </div>
         </div>

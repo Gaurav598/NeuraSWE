@@ -75,36 +75,38 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               const style =
                 item.tone === "success"
                   ? {
-                      shell: "border-emerald-500/35 bg-panel/95 text-emerald-100",
-                      icon: "text-emerald-400",
+                      shell:
+                        "border-emerald-500/35 bg-surface/95 text-fg dark:border-emerald-500/35",
+                      icon: "text-emerald-600 dark:text-emerald-400",
                       Icon: CheckCircle2,
                     }
                   : item.tone === "error"
                     ? {
-                        shell: "border-rose-500/40 bg-panel/95 text-rose-100",
-                        icon: "text-rose-400",
+                        shell: "border-rose-500/40 bg-surface/95 text-fg dark:border-rose-500/40",
+                        icon: "text-rose-600 dark:text-rose-400",
                         Icon: AlertTriangle,
                       }
                     : {
-                        shell: "border-blue-500/35 bg-panel/95 text-blue-100",
-                        icon: "text-blue-400",
+                        shell:
+                          "border-indigo-500/35 bg-surface/95 text-fg dark:border-indigo-500/35",
+                        icon: "text-indigo-600 dark:text-indigo-400",
                         Icon: Info,
                       };
               const Icon = style.Icon;
               return (
                 <div
                   key={item.id}
-                  className={`animate-toast-in pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-[0_16px_40px_-12px_rgba(0,0,0,0.8)] backdrop-blur-md ${style.shell}`}
+                  className={`animate-toast-in pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-elevated backdrop-blur-md ${style.shell}`}
                 >
                   <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${style.icon}`} />
-                  <span className="min-w-0 flex-1 break-words text-xs leading-relaxed">
+                  <span className="min-w-0 flex-1 break-words text-xs font-medium leading-relaxed text-fg2">
                     {item.message}
                   </span>
                   <button
                     type="button"
                     onClick={() => dismiss(item.id)}
                     aria-label="Dismiss notification"
-                    className="rounded-md p-0.5 text-slate-500 transition hover:bg-panel2 hover:text-slate-200"
+                    className="rounded-md p-0.5 text-muted transition hover:bg-surface2 hover:text-fg"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>

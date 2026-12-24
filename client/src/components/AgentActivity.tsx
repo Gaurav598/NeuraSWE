@@ -44,29 +44,48 @@ export function AgentActivity({
   const states = buildAgentStates(steps, live, runStatus, hasPr);
   const completedCount = states.filter((s) => s.status === "complete").length;
   const activeCount = states.filter((s) => s.status === "executing").length;
+  const progressPct = Math.round((completedCount / AGENTS.length) * 100);
 
   return (
     <div className="surface-card p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-500/15 text-blue-300 ring-1 ring-blue-500/25">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-500/20 bg-indigo-500/10 text-indigo-600 dark:border-indigo-400/25 dark:bg-indigo-500/15 dark:text-indigo-300">
             <Bot className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-slate-100">Multi-agent activity</h3>
-            <p className="text-[11px] text-slate-500">Live role transitions across the ReAct loop</p>
+            <h3 className="text-sm font-semibold text-fg">Multi-agent activity</h3>
+            <p className="text-[11px] text-muted">
+              Live role transitions across the ReAct loop
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-2 text-[11px] font-medium">
           {activeCount > 0 && (
-            <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-0.5 text-blue-300">
+            <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-indigo-700 dark:text-indigo-300">
               {activeCount} active
             </span>
           )}
-          <span className="rounded-full border border-line bg-panel2/80 px-2.5 py-0.5 text-slate-400 tabular-nums">
+          <span className="rounded-full border border-line bg-surface2 px-2.5 py-0.5 text-fg2 tabular-nums">
             {completedCount}/{AGENTS.length} done
           </span>
         </div>
+      </div>
+
+      {/* Pipeline progress track */}
+      <div className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-surface2">
+        <div
+          className={`h-full rounded-full transition-all duration-300 ${
+            runStatus === "SOLVED"
+              ? "bg-emerald-500"
+              : runStatus === "FAILED"
+                ? "bg-rose-500"
+                : runStatus === "TIMEOUT"
+                  ? "bg-amber-500"
+                  : "bg-indigo-500"
+          }`}
+          style={{ width: `${progressPct}%` }}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
@@ -74,38 +93,40 @@ export function AgentActivity({
           const Icon = agent.icon;
           const cardStyle =
             agent.status === "executing"
-              ? "border-blue-500/40 bg-blue-500/[0.07] shadow-glow"
+              ? "border-indigo-500/40 bg-indigo-500/[0.06] shadow-glow dark:border-indigo-400/40 dark:bg-indigo-500/[0.08]"
               : agent.status === "complete"
-                ? "border-emerald-500/25 bg-emerald-500/[0.04]"
-                : "border-line/80 bg-ink/40";
+                ? "border-emerald-500/30 bg-emerald-500/[0.04] dark:border-emerald-500/25 dark:bg-emerald-500/[0.05]"
+                : "border-line/80 bg-code/70";
           const iconStyle =
             agent.status === "executing"
-              ? "bg-blue-500/20 text-blue-300"
+              ? "bg-indigo-500/15 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300"
               : agent.status === "complete"
-                ? "bg-emerald-500/15 text-emerald-300"
-                : "bg-panel2 text-slate-500";
+                ? "bg-emerald-500/15 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300"
+                : "bg-surface2 text-subtle";
           const statusLabel =
             agent.status === "executing"
-              ? "text-blue-300"
+              ? "text-indigo-600 dark:text-indigo-300"
               : agent.status === "complete"
-                ? "text-emerald-400"
-                : "text-slate-500";
+                ? "text-emerald-700 dark:text-emerald-400"
+                : "text-muted";
 
           return (
             <div
               key={agent.name}
-              className={`min-w-0 overflow-hidden rounded-xl border p-3.5 transition-all ${cardStyle}`}
+              className={`min-w-0 overflow-hidden rounded-xl border p-3.5 transition-all duration-150 ${cardStyle}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${iconStyle}`}>
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${iconStyle}`}
+                  >
                     <Icon className="h-3.5 w-3.5" />
                   </span>
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-slate-100">
+                    <div className="truncate text-[13px] font-semibold text-fg">
                       {agent.name}
                     </div>
-                    <div className="truncate text-[10px] uppercase tracking-wider text-slate-500">
+                    <div className="truncate text-[10px] font-medium uppercase tracking-wider text-muted">
                       {agent.role}
                     </div>
                   </div>
@@ -113,10 +134,10 @@ export function AgentActivity({
                 <StatusIcon status={agent.status} />
               </div>
 
-              <div className={`mt-2.5 text-[11px] font-medium capitalize ${statusLabel}`}>
+              <div className={`mt-2.5 text-[11px] font-semibold capitalize ${statusLabel}`}>
                 {agent.status}
               </div>
-              <p className="mt-1 line-clamp-2 min-h-[2rem] break-words text-xs leading-relaxed text-slate-400">
+              <p className="mt-1 line-clamp-2 min-h-[2rem] break-words text-xs leading-relaxed text-muted">
                 {agent.detail}
               </p>
             </div>
@@ -166,16 +187,12 @@ function buildAgentStates(
     state.detail = detailForEvent(event);
   }
 
-  // Once reasoning steps have started, Planner's setup/strategy phase is complete
-  // even after a page reload when ephemeral setup socket events are gone.
   const planner = states.get("Planner");
   if (planner && steps.length > 0 && planner.status === "waiting") {
     planner.status = "complete";
     planner.detail = "Sandbox ready — reasoning started.";
   }
 
-  // On SOLVED runs, submit_solution runs verification tests and git diff internally
-  // even if the agent did not invoke standalone run_tests / git_diff steps.
   if (runStatus === "SOLVED") {
     const solvedDefaults: Record<string, string> = {
       Planner: "Issue analyzed and plan completed.",
@@ -196,7 +213,6 @@ function buildAgentStates(
       }
     }
   } else if (runStatus === "FAILED" || runStatus === "TIMEOUT") {
-    // Terminal run: never leave a card spinning in "executing".
     for (const state of states.values()) {
       if (state.status === "executing") {
         if (completedFromSteps.has(state.name)) {
@@ -213,9 +229,15 @@ function buildAgentStates(
 }
 
 function StatusIcon({ status }: { status: AgentState["status"] }) {
-  if (status === "complete") return <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />;
-  if (status === "executing") return <Loader2 className="h-4 w-4 shrink-0 animate-spin text-blue-300" />;
-  return <CircleDashed className="h-4 w-4 shrink-0 text-slate-600" />;
+  if (status === "complete") {
+    return <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />;
+  }
+  if (status === "executing") {
+    return (
+      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600 dark:text-indigo-300" />
+    );
+  }
+  return <CircleDashed className="h-4 w-4 shrink-0 text-subtle" />;
 }
 
 function sanitizeDetail(text: string | null | undefined, fallback: string): string {
@@ -243,7 +265,9 @@ function detailForEvent(event: LiveStep): string {
   if (event.type === "act" && event.tool) return `${labelForTool(event.tool)} in progress.`;
   if (event.type === "creating_pr") return "Creating pull request.";
   if (event.type === "done") return sanitizeDetail(event.observation, "Done.");
-  if (event.type === "setup") return sanitizeDetail(event.observation, "Preparing sandbox and baseline tests.");
+  if (event.type === "setup") {
+    return sanitizeDetail(event.observation, "Preparing sandbox and baseline tests.");
+  }
   if (event.type === "observe" && event.tool) return `${labelForTool(event.tool)} completed.`;
   return sanitizeDetail(event.observation, "Working.");
 }
