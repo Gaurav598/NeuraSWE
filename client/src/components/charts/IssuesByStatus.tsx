@@ -3,6 +3,35 @@ import { PieChart as PieIcon } from "lucide-react";
 import { useTheme } from "../../hooks/useTheme";
 import type { Stats } from "../../types";
 
+interface PieTooltipProps {
+  active?: boolean;
+  payload?: Array<{
+    name?: string;
+    value?: number;
+    payload?: { color?: string };
+  }>;
+  total: number;
+}
+
+function StatusTooltip({ active, payload, total }: PieTooltipProps) {
+  if (!active || !payload?.length) return null;
+  const item = payload[0];
+  const value = Number(item.value ?? 0);
+  const pct = total > 0 ? Math.round((value / total) * 100) : 0;
+
+  return (
+    <div className="pointer-events-none flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-elevated">
+      <span
+        className="h-2.5 w-2.5 shrink-0 rounded-full"
+        style={{ backgroundColor: item.payload?.color }}
+      />
+      <span className="font-medium text-fg2">{item.name}</span>
+      <span className="font-mono font-semibold text-fg tabular-nums">{value}</span>
+      <span className="font-mono text-[10px] text-muted tabular-nums">({pct}%)</span>
+    </div>
+  );
+}
+
 export function IssuesByStatus({ stats }: { stats: Stats }) {
   const { isDark } = useTheme();
   const segments = [
@@ -26,17 +55,6 @@ export function IssuesByStatus({ stats }: { stats: Stats }) {
     },
   ];
   const total = stats.solved + stats.failed + stats.in_progress;
-
-  const tooltipStyle = {
-    backgroundColor: isDark ? "#101520" : "#ffffff",
-    border: `1px solid ${isDark ? "#212b3e" : "#e2e8f0"}`,
-    borderRadius: 12,
-    fontSize: 12,
-    color: isDark ? "#f1f5f9" : "#0f172a",
-    boxShadow: isDark
-      ? "0 16px 32px -12px rgba(0, 0, 0, 0.7)"
-      : "0 12px 28px -10px rgba(15, 23, 42, 0.14)",
-  };
 
   return (
     <div className="surface-card p-5">
@@ -78,7 +96,10 @@ export function IssuesByStatus({ stats }: { stats: Stats }) {
                     <Cell key={seg.name} fill={seg.color} />
                   ))}
                 </Pie>
-                <Tooltip contentStyle={tooltipStyle} />
+                <Tooltip
+                  content={<StatusTooltip total={total} />}
+                  wrapperStyle={{ outline: "none", zIndex: 20 }}
+                />
               </PieChart>
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">

@@ -12,9 +12,11 @@ class Trajectory:
     def __init__(self) -> None:
         self.steps: list[TrajectoryStep] = []
         self.summary: str = ""
+        self.total_steps: int = 0
 
     def add(self, step: TrajectoryStep) -> None:
         self.steps.append(step)
+        self.total_steps = max(self.total_steps + 1, step.step_number)
 
     def __len__(self) -> int:
         return len(self.steps)

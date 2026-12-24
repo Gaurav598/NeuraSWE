@@ -11,6 +11,32 @@ import { TrendingUp } from "lucide-react";
 import { useTheme } from "../../hooks/useTheme";
 import type { RunSummary } from "../../types";
 
+interface RateTooltipProps {
+  active?: boolean;
+  payload?: Array<{
+    value?: number;
+    payload?: { idx?: string; issue?: string };
+  }>;
+}
+
+function RateTooltip({ active, payload }: RateTooltipProps) {
+  if (!active || !payload?.length) return null;
+  const item = payload[0];
+  return (
+    <div className="pointer-events-none max-w-[220px] rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-elevated">
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-mono text-[11px] text-muted">Run {item.payload?.idx}</span>
+        <span className="font-mono font-semibold text-accentFg tabular-nums">
+          {item.value ?? 0}%
+        </span>
+      </div>
+      {item.payload?.issue && (
+        <div className="mt-1 truncate text-[11px] text-fg2">{item.payload.issue}</div>
+      )}
+    </div>
+  );
+}
+
 /** Cumulative success rate over the recent runs (oldest -> newest). */
 export function SuccessRate({ runs }: { runs: RunSummary[] }) {
   const { isDark } = useTheme();
@@ -29,16 +55,6 @@ export function SuccessRate({ runs }: { runs: RunSummary[] }) {
   const gridColor = isDark ? "#212b3e" : "#e2e8f0";
   const axisColor = isDark ? "#94a3b8" : "#64748b";
   const strokeColor = isDark ? "#818cf8" : "#4f46e5";
-  const tooltipStyle = {
-    backgroundColor: isDark ? "#101520" : "#ffffff",
-    border: `1px solid ${isDark ? "#212b3e" : "#e2e8f0"}`,
-    borderRadius: 12,
-    fontSize: 12,
-    color: isDark ? "#f1f5f9" : "#0f172a",
-    boxShadow: isDark
-      ? "0 16px 32px -12px rgba(0, 0, 0, 0.7)"
-      : "0 12px 28px -10px rgba(15, 23, 42, 0.14)",
-  };
 
   return (
     <div className="surface-card p-5">
@@ -90,9 +106,8 @@ export function SuccessRate({ runs }: { runs: RunSummary[] }) {
               axisLine={false}
             />
             <Tooltip
-              contentStyle={tooltipStyle}
-              itemStyle={{ color: strokeColor, fontWeight: 600 }}
-              formatter={(value: number) => [`${value}%`, "Success rate"]}
+              content={<RateTooltip />}
+              wrapperStyle={{ outline: "none", zIndex: 20 }}
             />
             <Area
               type="monotone"

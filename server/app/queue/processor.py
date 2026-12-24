@@ -170,7 +170,7 @@ async def process_run(run_id: str, *, indexer: IndexOrchestrator | None = None) 
                 session,
                 run,
                 status=_final_run_status(result.status, pr_error),
-                total_steps=len(result.trajectory),
+                total_steps=max(result.trajectory.total_steps, run.total_steps),
                 duration_ms=int((time.time() - started) * 1000),
                 baseline_tests=result.baseline_tests,
                 final_tests=result.final_tests,
