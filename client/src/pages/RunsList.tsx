@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, GitPullRequest, Square, Trash2 } from "lucide-react";
 import { deleteFailedRuns, deleteRun, stopActiveRuns, stopRun, useRuns } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
 import type { RunStatus } from "../types";
@@ -13,10 +14,12 @@ export function RunsList() {
   const [actionError, setActionError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const { data, isLoading } = useRuns({ status: status || undefined, page });
+
   const refreshRuns = () => {
     queryClient.invalidateQueries({ queryKey: ["runs"] });
     queryClient.invalidateQueries({ queryKey: ["stats"] });
   };
+
   const stopOne = useMutation({
     mutationFn: stopRun,
     onSuccess: () => {
@@ -52,11 +55,11 @@ export function RunsList() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-100">Runs</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-50">Runs</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Latest agent attempts, provider status, and PR results.
+            Latest agent attempts, serving models, and pull request results.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -66,9 +69,10 @@ export function RunsList() {
               setActionError(null);
               stopAll.mutate();
             }}
-            className="rounded-lg border border-red-500/40 px-3 py-1.5 text-sm text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+            className="btn-danger"
           >
-            {stopAll.isPending ? "Stopping…" : "Stop all active"}
+            <Square className="h-3.5 w-3.5" />
+            {stopAll.isPending ? "Stopping…" : "Stop active"}
           </button>
           <button
             disabled={deleteFailed.isPending}
@@ -76,8 +80,9 @@ export function RunsList() {
               setActionError(null);
               deleteFailed.mutate();
             }}
-            className="rounded-lg border border-line px-3 py-1.5 text-sm text-slate-300 hover:bg-panel2 disabled:cursor-not-allowed disabled:opacity-40"
+            className="btn-secondary"
           >
+            <Trash2 className="h-3.5 w-3.5" />
             {deleteFailed.isPending ? "Deleting…" : "Delete failed"}
           </button>
           <select
@@ -86,7 +91,7 @@ export function RunsList() {
               setStatus(e.target.value);
               setPage(1);
             }}
-            className="rounded-lg border border-line bg-panel px-3 py-1.5 text-sm text-slate-300"
+            className="input-dark py-2 text-xs font-medium"
           >
             {STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -96,97 +101,113 @@ export function RunsList() {
           </select>
         </div>
       </div>
+
       {actionError && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-          {actionError}
+        <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-300" />
+          <span>{actionError}</span>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-line bg-panel">
+      <div className="surface-card overflow-hidden">
         <div className="overflow-x-auto">
-        <table className="min-w-[880px] w-full text-sm">
-          <thead className="border-b border-line text-left text-xs uppercase text-slate-500">
-            <tr>
-              <th className="px-5 py-3">Issue</th>
-              <th className="px-5 py-3">Status</th>
-              <th className="px-5 py-3">Steps</th>
-              <th className="px-5 py-3">Duration</th>
-              <th className="px-5 py-3">PR</th>
-              <th className="px-5 py-3">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {isLoading && (
+          <table className="min-w-[820px] w-full text-sm">
+            <thead className="border-b border-line/80 bg-ink/40 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               <tr>
-                <td colSpan={6} className="px-5 py-8 text-center text-slate-500">
-                  Loading…
-                </td>
+                <th className="px-5 py-3.5">Issue</th>
+                <th className="px-5 py-3.5">Status</th>
+                <th className="px-5 py-3.5">Steps</th>
+                <th className="px-5 py-3.5">Duration</th>
+                <th className="px-5 py-3.5">PR</th>
+                <th className="px-5 py-3.5 text-right">Action</th>
               </tr>
-            )}
-            {data?.items.map((r) => (
-              <tr key={r.id} className="hover:bg-panel2">
-                <td className="max-w-[360px] px-5 py-3">
-                  <Link
-                    to={`/runs/${r.id}`}
-                    className="block truncate text-slate-200 hover:text-blue-300"
-                    title={`${r.source === "jira" && r.external_issue_key ? r.external_issue_key : `#${r.issue_number}`} · ${r.issue_title}`}
-                  >
-                    {r.source === "jira" && r.external_issue_key ? r.external_issue_key : `#${r.issue_number}`} · {r.issue_title || "Untitled issue"}
-                  </Link>
-                  <div className="mt-1 truncate text-xs text-slate-600">{r.model || "No model recorded"}</div>
-                </td>
-                <td className="px-5 py-3">
-                  <StatusBadge status={r.status} />
-                </td>
-                <td className="px-5 py-3 text-slate-400">{r.total_steps}</td>
-                <td className="px-5 py-3 text-slate-400">
-                  {r.duration_ms ? `${(r.duration_ms / 1000).toFixed(1)}s` : "—"}
-                </td>
-                <td className="px-5 py-3 text-slate-400">
-                  {r.pr_url ? (
-                    <a href={r.pr_url} target="_blank" rel="noreferrer" className="text-blue-300">
-                      #{r.pr_number}
-                    </a>
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td className="px-5 py-3">
-                  {r.status === "QUEUED" || r.status === "RUNNING" ? (
-                    <button
-                      disabled={stopOne.isPending}
-                      onClick={() => {
-                        setActionError(null);
-                        stopOne.mutate(r.id);
-                      }}
-                      className="rounded-md border border-red-500/40 px-2.5 py-1 text-xs text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      Stop
-                    </button>
-                  ) : (
-                    <button
-                      disabled={deleteOne.isPending}
-                      onClick={() => {
-                        setActionError(null);
-                        deleteOne.mutate(r.id);
-                      }}
-                      className="rounded-md border border-line px-2.5 py-1 text-xs text-slate-400 hover:bg-panel2 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      Delete
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {data && data.items.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-5 py-8 text-center text-slate-500">
-                  No runs found.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-line/60">
+              {isLoading && (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
+                    Loading runs…
+                  </td>
+                </tr>
+              )}
+              {data?.items.map((r) => {
+                const keyLabel =
+                  r.source === "jira" && r.external_issue_key
+                    ? r.external_issue_key
+                    : `#${r.issue_number}`;
+                return (
+                  <tr key={r.id} className="transition hover:bg-panel2/60">
+                    <td className="max-w-[380px] px-5 py-3.5">
+                      <Link
+                        to={`/runs/${r.id}`}
+                        className="block truncate font-medium text-slate-100 transition hover:text-blue-300"
+                        title={`${keyLabel} · ${r.issue_title}`}
+                      >
+                        <span className="mr-1.5 font-mono text-xs text-slate-400">{keyLabel}</span>
+                        {r.issue_title || "Untitled issue"}
+                      </Link>
+                      <div className="mt-0.5 truncate font-mono text-[11px] text-slate-500">
+                        {r.model || "No model recorded"}
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <StatusBadge status={r.status} />
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-300 tabular-nums">{r.total_steps}</td>
+                    <td className="px-5 py-3.5 text-slate-400 tabular-nums">
+                      {r.duration_ms ? `${(r.duration_ms / 1000).toFixed(1)}s` : "—"}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      {r.pr_url ? (
+                        <a
+                          href={r.pr_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20"
+                        >
+                          <GitPullRequest className="h-3 w-3" /> #{r.pr_number}
+                        </a>
+                      ) : (
+                        <span className="text-slate-600">—</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      {r.status === "QUEUED" || r.status === "RUNNING" ? (
+                        <button
+                          disabled={stopOne.isPending}
+                          onClick={() => {
+                            setActionError(null);
+                            stopOne.mutate(r.id);
+                          }}
+                          className="btn-danger px-2.5 py-1 text-[11px]"
+                        >
+                          Stop
+                        </button>
+                      ) : (
+                        <button
+                          disabled={deleteOne.isPending}
+                          onClick={() => {
+                            setActionError(null);
+                            deleteOne.mutate(r.id);
+                          }}
+                          className="btn-secondary px-2.5 py-1 text-[11px] hover:border-rose-500/40 hover:text-rose-200"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {data && data.items.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
+                    No runs found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -195,17 +216,17 @@ export function RunsList() {
           <button
             disabled={page <= 1}
             onClick={() => setPage((p) => p - 1)}
-            className="rounded-lg border border-line px-3 py-1.5 text-slate-300 disabled:opacity-40"
+            className="btn-secondary"
           >
             Prev
           </button>
-          <span className="text-slate-500">
+          <span className="text-xs text-slate-500 tabular-nums">
             Page {data.page} of {Math.ceil(data.total / data.page_size)}
           </span>
           <button
             disabled={page >= Math.ceil(data.total / data.page_size)}
             onClick={() => setPage((p) => p + 1)}
-            className="rounded-lg border border-line px-3 py-1.5 text-slate-300 disabled:opacity-40"
+            className="btn-secondary"
           >
             Next
           </button>

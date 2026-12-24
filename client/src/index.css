@@ -8,13 +8,56 @@
 
 body {
   margin: 0;
-  background: #0b0e14;
+  background-color: #090c12;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 12% -10%, rgba(59, 130, 246, 0.09), transparent 55%),
+    radial-gradient(ellipse 60% 45% at 88% 0%, rgba(16, 185, 129, 0.05), transparent 50%);
   color: #e6edf3;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #222a3a; border-radius: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
+@layer components {
+  .surface-card {
+    @apply rounded-2xl border border-line/90 bg-panel/90 shadow-panel backdrop-blur-sm;
+  }
+  .surface-card-hover {
+    @apply transition-colors duration-150 hover:border-slate-700/90 hover:bg-panel2/80;
+  }
+  .input-dark {
+    @apply rounded-xl border border-line bg-ink/80 px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-600 transition focus:border-blue-500/60 focus:outline-none focus:ring-2 focus:ring-blue-500/20;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-panel2/70 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-panel2 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-500/20 px-4 py-2 text-xs font-medium text-blue-200 transition hover:border-blue-400/60 hover:bg-blue-500/30 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-success {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2 text-xs font-medium text-emerald-300 transition hover:border-emerald-400/60 hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-xs font-medium text-rose-300 transition hover:border-rose-400/60 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+}
 
-pre, code { font-family: "JetBrains Mono", Menlo, monospace; }
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #233044;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334560;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+pre,
+code {
+  font-family: "JetBrains Mono", Menlo, ui-monospace, monospace;
+}

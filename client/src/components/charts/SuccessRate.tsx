@@ -11,17 +11,29 @@ export function SuccessRate({ runs }: { runs: RunSummary[] }) {
   });
 
   return (
-    <div className="rounded-xl border border-line bg-panel p-5">
-      <h3 className="mb-3 text-sm font-medium text-slate-300">Success rate trend</h3>
-      <ResponsiveContainer width="100%" height={220}>
+    <div className="surface-card p-5">
+      <h3 className="mb-4 text-sm font-semibold text-slate-200">Success rate trend</h3>
+      <ResponsiveContainer width="100%" height={230}>
         <LineChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#222a3a" />
-          <XAxis dataKey="idx" stroke="#64748b" fontSize={11} />
-          <YAxis domain={[0, 100]} stroke="#64748b" fontSize={11} unit="%" />
+          <CartesianGrid strokeDasharray="3 3" stroke="#1f293b" />
+          <XAxis dataKey="idx" stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
+          <YAxis domain={[0, 100]} stroke="#64748b" fontSize={11} unit="%" tickLine={false} axisLine={false} />
           <Tooltip
-            contentStyle={{ background: "#11151f", border: "1px solid #222a3a", borderRadius: 8 }}
+            contentStyle={{
+              background: "#0f141f",
+              border: "1px solid #1f293b",
+              borderRadius: 12,
+              fontSize: 12,
+            }}
           />
-          <Line type="monotone" dataKey="rate" stroke="#3b82f6" strokeWidth={2} dot={false} />
+          <Line
+            type="monotone"
+            dataKey="rate"
+            stroke="#3b82f6"
+            strokeWidth={2.5}
+            dot={{ r: 3, fill: "#3b82f6", strokeWidth: 0 }}
+            activeDot={{ r: 5 }}
+          />
         </LineChart>
       </ResponsiveContainer>
     </div>
