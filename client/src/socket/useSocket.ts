@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import type { LiveStep } from "../types";
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "";
+const MAX_CACHED_EVENTS = 200;
 
 let sharedSocket: Socket | null = null;
+const eventsCache = new Map<string, LiveStep[]>();
+const statusCache = new Map<string, string>();
+const completedCache = new Map<string, { status: string; pr_url?: string }>();
 
 function getSocket(): Socket {
   if (!sharedSocket) {
@@ -16,19 +20,39 @@ function getSocket(): Socket {
   return sharedSocket;
 }
 
-/** Subscribe to a run's live reasoning steps. */
+function appendCachedEvent(runId: string, event: LiveStep): LiveStep[] {
+  const prev = eventsCache.get(runId) ?? [];
+  const next = [...prev, event];
+  const trimmed = next.length > MAX_CACHED_EVENTS ? next.slice(-MAX_CACHED_EVENTS) : next;
+  eventsCache.set(runId, trimmed);
+  return trimmed;
+}
+
+/** Subscribe to a run's live status and reasoning steps with SPA navigation caching. */
 export function useLiveRun(runId: string | undefined) {
-  const [events, setEvents] = useState<LiveStep[]>([]);
-  const [connected, setConnected] = useState(false);
-  const [completed, setCompleted] = useState<{ status: string; pr_url?: string } | null>(null);
-  const socketRef = useRef<Socket | null>(null);
+  const [events, setEvents] = useState<LiveStep[]>(() => (runId ? eventsCache.get(runId) ?? [] : []));
+  const [connected, setConnected] = useState(() => sharedSocket?.connected ?? false);
+  const [liveStatus, setLiveStatus] = useState<string | null>(() =>
+    runId ? statusCache.get(runId) ?? null : null
+  );
+  const [completed, setCompleted] = useState<{ status: string; pr_url?: string } | null>(() =>
+    runId ? completedCache.get(runId) ?? null : null
+  );
 
   useEffect(() => {
-    setEvents([]);
-    setCompleted(null);
-    if (!runId) return;
+    if (!runId) {
+      setEvents([]);
+      setLiveStatus(null);
+      setCompleted(null);
+      return;
+    }
+
+    // Hydrate immediately from in-memory cache when navigating back to this run.
+    setEvents(eventsCache.get(runId) ?? []);
+    setLiveStatus(statusCache.get(runId) ?? null);
+    setCompleted(completedCache.get(runId) ?? null);
+
     const socket = getSocket();
-    socketRef.current = socket;
 
     const onConnect = () => {
       setConnected(true);
@@ -37,16 +61,27 @@ export function useLiveRun(runId: string | undefined) {
     const onDisconnect = () => setConnected(false);
     const onStep = (e: LiveStep) => {
       if (e.run_id !== runId) return;
-      setEvents((prev) => [...prev, e]);
+      const updated = appendCachedEvent(runId, e);
+      setEvents(updated);
+    };
+    const onStatus = (e: { run_id: string; status: string }) => {
+      if (e.run_id !== runId || !e.status) return;
+      statusCache.set(runId, e.status);
+      setLiveStatus(e.status);
     };
     const onComplete = (e: { run_id: string; status: string; pr_url?: string }) => {
       if (e.run_id !== runId) return;
-      setCompleted({ status: e.status, pr_url: e.pr_url });
+      const done = { status: e.status, pr_url: e.pr_url };
+      completedCache.set(runId, done);
+      statusCache.set(runId, e.status);
+      setCompleted(done);
+      setLiveStatus(e.status);
     };
 
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("agent:step", onStep);
+    socket.on("run:status", onStatus);
     socket.on("run:complete", onComplete);
     if (socket.connected) onConnect();
 
@@ -55,9 +90,10 @@ export function useLiveRun(runId: string | undefined) {
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
       socket.off("agent:step", onStep);
+      socket.off("run:status", onStatus);
       socket.off("run:complete", onComplete);
     };
   }, [runId]);
 
-  return { events, connected, completed };
+  return { events, connected, liveStatus, completed };
 }

@@ -30,7 +30,7 @@ export function RunDetail() {
   const [actionError, setActionError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const { data: run, isLoading, refetch } = useRun(id);
-  const { events, connected, completed } = useLiveRun(id);
+  const { events, connected, liveStatus, completed } = useLiveRun(id);
 
   const stop = useMutation({
     mutationFn: stopRun,
@@ -57,8 +57,8 @@ export function RunDetail() {
 
   const observeCount = events.filter((e) => e.type === "observe").length;
   useEffect(() => {
-    if (observeCount > 0 || completed) refetch();
-  }, [observeCount, completed, refetch]);
+    if (observeCount > 0 || liveStatus || completed) refetch();
+  }, [observeCount, liveStatus, completed, refetch]);
 
   if (isLoading || !run) {
     return (
@@ -84,7 +84,8 @@ export function RunDetail() {
 
   const lastDiffStep = [...run.steps].reverse().find((s) => s.tool_name === "git_diff");
   const diff = lastDiffStep?.observation || "";
-  const isLive = run.status === "RUNNING" || run.status === "QUEUED";
+  const displayStatus = (completed?.status || liveStatus || run.status) as typeof run.status;
+  const isLive = displayStatus === "RUNNING" || displayStatus === "QUEUED";
   const visibleStepCount = Math.max(run.total_steps, run.steps.length);
   const issueLabel =
     run.source === "jira" && run.external_issue_key
@@ -120,7 +121,7 @@ export function RunDetail() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <StatusBadge status={run.status} />
+              <StatusBadge status={displayStatus} />
               <span className="rounded-full border border-line bg-panel2 px-2.5 py-0.5 font-mono text-xs text-slate-300">
                 {issueLabel}
               </span>
