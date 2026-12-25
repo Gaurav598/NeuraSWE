@@ -75,3 +75,16 @@ async def test_ollama_health_requires_configured_models(monkeypatch):
     monkeypatch.setattr(health, "_fetch_ollama_models", all_tags)
 
     assert await health._check_ollama() is True
+
+
+@pytest.mark.asyncio
+async def test_chroma_health_checks_v2_heartbeat(monkeypatch):
+    seen: list[str] = []
+
+    async def fake_check_http(url: str, *, exact_ok: bool = False) -> bool:
+        seen.append(url)
+        return exact_ok and url.endswith("/api/v2/heartbeat")
+
+    monkeypatch.setattr(health, "_check_http", fake_check_http)
+    assert await health._check_chroma() is True
+    assert seen == [f"{health.settings.chroma_url.rstrip('/')}/api/v2/heartbeat"]

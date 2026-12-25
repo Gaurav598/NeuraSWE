@@ -1,41 +1,38 @@
 # --- Web framework / API ---
-fastapi==0.111.0
-uvicorn[standard]==0.30.1
-python-socketio==5.11.2
-python-multipart==0.0.9
+fastapi>=0.135.0,<1.0
+uvicorn[standard]>=0.34.0,<1.0
+python-socketio>=5.12.0,<6.0
 
 # --- Validation / settings ---
-pydantic==2.7.4
-pydantic-settings==2.3.4
+pydantic>=2.10.0,<3.0
+pydantic-settings>=2.7.0,<3.0
 
 # --- Database ---
-SQLAlchemy[asyncio]==2.0.31
-asyncpg==0.29.0
-alembic==1.13.2
-greenlet==3.0.3
+SQLAlchemy[asyncio]>=2.0.38,<2.1
+asyncpg>=0.30.0,<1.0
+alembic>=1.14.0,<2.0
+greenlet>=3.1.0,<4.0
 
-# --- Queue ---
-arq==0.26.0
-redis==4.6.0
+# --- Queue (arq constrains redis<6) ---
+arq>=0.26.3,<0.29
+redis[hiredis]>=5.2.0,<6.0
 
-# --- LLM / RAG ---
-httpx==0.27.0
-chromadb==0.4.24
-numpy<2
-tiktoken==0.7.0
+# --- LLM / RAG (thin HTTP client matching chromadb/chroma:1.5.9) ---
+httpx>=0.28.0,<1.0
+chromadb-client==1.5.9
+tiktoken>=0.8.0,<1.0
 
 # --- Sandbox ---
-docker==7.1.0
+docker>=7.1.0,<8.0
 
 # --- GitHub ---
-PyJWT[crypto]==2.8.0
-cryptography==42.0.8
+PyJWT[crypto]>=2.10.0,<3.0
+cryptography>=44.0.0
 
 # --- Utils ---
-python-dotenv==1.0.1
-structlog==24.2.0
-tenacity==8.4.2
+structlog>=25.1.0
+tenacity>=9.0.0,<10.0
 
 # --- Tests ---
-pytest==8.2.2
-pytest-asyncio==0.23.7
+pytest>=8.3.0,<10.0
+pytest-asyncio>=0.24.0,<1.0

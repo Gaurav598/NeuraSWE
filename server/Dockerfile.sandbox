@@ -1,10 +1,10 @@
-FROM ubuntu:22.04
+FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Common dev tools + language runtimes
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git curl wget ca-certificates bash coreutils \
+    git curl wget ca-certificates gnupg bash coreutils ripgrep \
     python3 python3-pip python3-venv \
     openjdk-17-jdk-headless \
     golang-go \
@@ -12,14 +12,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && ln -sf /usr/bin/python3 /usr/bin/python \
     && rm -rf /var/lib/apt/lists/*
 
-# Node.js 20 (NodeSource)
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y nodejs \
+# Node.js 24 LTS (NodeSource)
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
 # Common JS + Python test runners
 RUN npm install -g jest mocha vitest pnpm yarn \
-    && pip3 install --no-cache-dir pytest pytest-cov
+    && pip3 install --no-cache-dir --break-system-packages pytest pytest-cov
 
 WORKDIR /workspace
 CMD ["sleep", "infinity"]

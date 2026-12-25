@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "neuraswe-server"
 version = "1.0.0"
 description = "NeuraSWE — Autonomous AI Software Engineering Agent (Python backend)"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 readme = "../README.md"
 
 [tool.setuptools]
@@ -20,7 +20,7 @@ filterwarnings = ["ignore::DeprecationWarning"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

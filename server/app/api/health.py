@@ -20,7 +20,7 @@ async def health() -> HealthOut:
         "redis": await _check_redis(),
         "agent_llm": await _check_agent_llm(),
         "ollama": await _check_ollama(),
-        "chromadb": await _check_http(f"{settings.chroma_url}/api/v1/heartbeat"),
+        "chromadb": await _check_chroma(),
     }
     status = "ok" if all(services.values()) else "degraded"
     return HealthOut(status=status, services=services)
@@ -47,11 +47,19 @@ async def _check_redis() -> bool:
         return False
 
 
-async def _check_http(url: str) -> bool:
+async def _check_chroma() -> bool:
+    base = settings.chroma_url.rstrip("/")
+    for path in ("/api/v2/heartbeat", "/api/v1/heartbeat"):
+        if await _check_http(f"{base}{path}", exact_ok=True):
+            return True
+    return False
+
+
+async def _check_http(url: str, *, exact_ok: bool = False) -> bool:
     try:
         async with httpx.AsyncClient(timeout=3) as client:
             resp = await client.get(url)
-            return resp.status_code < 500
+            return resp.status_code == 200 if exact_ok else resp.status_code < 500
     except Exception:
         return False
 
