@@ -23,7 +23,7 @@ function RateTooltip({ active, payload }: RateTooltipProps) {
   if (!active || !payload?.length) return null;
   const item = payload[0];
   return (
-    <div className="pointer-events-none max-w-[220px] rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-elevated">
+    <div className="pointer-events-none max-w-[230px] rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-elevated">
       <div className="flex items-center justify-between gap-3">
         <span className="font-mono text-[11px] text-muted">Run {item.payload?.idx}</span>
         <span className="font-mono font-semibold text-accentFg tabular-nums">
@@ -52,9 +52,9 @@ export function SuccessRate({ runs }: { runs: RunSummary[] }) {
   });
 
   const latestRate = data.length ? data[data.length - 1].rate : null;
-  const gridColor = isDark ? "#212b3e" : "#e2e8f0";
-  const axisColor = isDark ? "#94a3b8" : "#64748b";
-  const strokeColor = isDark ? "#818cf8" : "#4f46e5";
+  const gridColor = isDark ? "rgba(148,163,184,0.1)" : "#e2e8f0";
+  const axisColor = isDark ? "#8695af" : "#627087";
+  const strokeColor = isDark ? "#38bdf8" : "#0284c7";
 
   return (
     <div className="surface-card p-5">
@@ -66,7 +66,7 @@ export function SuccessRate({ runs }: { runs: RunSummary[] }) {
           </p>
         </div>
         {latestRate !== null && (
-          <span className="rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-indigo-700 tabular-nums dark:text-indigo-300">
+          <span className="rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-sky-700 tabular-nums dark:text-sky-300">
             {latestRate}%
           </span>
         )}
@@ -85,7 +85,7 @@ export function SuccessRate({ runs }: { runs: RunSummary[] }) {
           <AreaChart data={data} margin={{ top: 6, right: 8, left: -16, bottom: 0 }}>
             <defs>
               <linearGradient id="successRateFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={strokeColor} stopOpacity={isDark ? 0.28 : 0.18} />
+                <stop offset="0%" stopColor={strokeColor} stopOpacity={isDark ? 0.24 : 0.14} />
                 <stop offset="100%" stopColor={strokeColor} stopOpacity={0} />
               </linearGradient>
             </defs>
@@ -116,7 +116,7 @@ export function SuccessRate({ runs }: { runs: RunSummary[] }) {
               strokeWidth={2.25}
               fill="url(#successRateFill)"
               dot={{ r: 3, fill: strokeColor, strokeWidth: 0 }}
-              activeDot={{ r: 5, strokeWidth: 2, stroke: isDark ? "#101520" : "#ffffff" }}
+              activeDot={{ r: 5, strokeWidth: 2, stroke: isDark ? "#101114" : "#ffffff" }}
             />
           </AreaChart>
         </ResponsiveContainer>

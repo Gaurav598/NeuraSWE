@@ -38,20 +38,20 @@ export function IssuesByStatus({ stats }: { stats: Stats }) {
     {
       name: "Solved",
       value: stats.solved,
-      color: isDark ? "#10b981" : "#059669",
-      dotClass: "bg-emerald-500",
+      color: isDark ? "#34d399" : "#059669",
+      dotClass: "bg-emerald-400",
     },
     {
       name: "Failed",
       value: stats.failed,
-      color: isDark ? "#f43f5e" : "#e11d48",
-      dotClass: "bg-rose-500",
+      color: isDark ? "#fb7185" : "#e11d48",
+      dotClass: "bg-rose-400",
     },
     {
       name: "In progress",
       value: stats.in_progress,
-      color: isDark ? "#818cf8" : "#4f46e5",
-      dotClass: "bg-indigo-500",
+      color: isDark ? "#38bdf8" : "#0284c7",
+      dotClass: "bg-sky-400",
     },
   ];
   const total = stats.solved + stats.failed + stats.in_progress;
@@ -65,7 +65,7 @@ export function IssuesByStatus({ stats }: { stats: Stats }) {
             Outcome distribution across all runs
           </p>
         </div>
-        <span className="rounded-full border border-line bg-surface2 px-2.5 py-0.5 font-mono text-xs font-medium text-fg2 tabular-nums">
+        <span className="rounded-full border border-line bg-surface2 px-2.5 py-0.5 font-mono text-xs font-semibold text-fg2 tabular-nums">
           {total} total
         </span>
       </div>
@@ -79,7 +79,7 @@ export function IssuesByStatus({ stats }: { stats: Stats }) {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-[minmax(0,1fr)_170px]">
+        <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-[minmax(0,1fr)_176px]">
           <div className="relative h-[230px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -87,7 +87,7 @@ export function IssuesByStatus({ stats }: { stats: Stats }) {
                   data={segments}
                   dataKey="value"
                   nameKey="name"
-                  innerRadius={62}
+                  innerRadius={64}
                   outerRadius={88}
                   paddingAngle={3}
                   stroke="none"
@@ -103,10 +103,10 @@ export function IssuesByStatus({ stats }: { stats: Stats }) {
               </PieChart>
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-2xl font-semibold tracking-tight text-fg tabular-nums">
+              <span className="font-display text-2xl font-bold tracking-tight text-fg tabular-nums">
                 {total}
               </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
                 Runs
               </span>
             </div>
@@ -118,7 +118,7 @@ export function IssuesByStatus({ stats }: { stats: Stats }) {
               return (
                 <div
                   key={seg.name}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-line/70 bg-code/70 px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-line/80 bg-code px-3 py-2 text-xs"
                 >
                   <div className="flex items-center gap-2 text-fg2">
                     <span className={`h-2 w-2 shrink-0 rounded-full ${seg.dotClass}`} />

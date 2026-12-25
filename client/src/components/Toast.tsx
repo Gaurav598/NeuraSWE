@@ -88,8 +88,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                       }
                     : {
                         shell:
-                          "border-indigo-500/35 bg-surface/95 text-fg dark:border-indigo-500/35",
-                        icon: "text-indigo-600 dark:text-indigo-400",
+                          "border-blue-500/35 bg-surface/95 text-fg dark:border-blue-500/35",
+                        icon: "text-blue-600 dark:text-blue-400",
                         Icon: Info,
                       };
               const Icon = style.Icon;

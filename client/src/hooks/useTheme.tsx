@@ -55,7 +55,7 @@ function applyThemeToDocument(theme: Theme, animate: boolean) {
 
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute("content", theme === "dark" ? "#0a0d14" : "#f7f8fb");
+    meta.setAttribute("content", theme === "dark" ? "#0d121d" : "#f4f6fa");
   }
 }
 

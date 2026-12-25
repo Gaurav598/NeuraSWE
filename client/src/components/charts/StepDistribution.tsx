@@ -45,10 +45,10 @@ export function StepDistribution({ runs }: { runs: RunSummary[] }) {
   });
   const data = Object.entries(buckets).map(([range, count]) => ({ range, count }));
 
-  const gridColor = isDark ? "#212b3e" : "#e2e8f0";
-  const axisColor = isDark ? "#94a3b8" : "#64748b";
-  const barColor = isDark ? "#10b981" : "#059669";
-  const cursorFill = isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(15, 23, 42, 0.04)";
+  const gridColor = isDark ? "rgba(148,163,184,0.1)" : "#e2e8f0";
+  const axisColor = isDark ? "#8695af" : "#627087";
+  const barColor = isDark ? "#34d399" : "#059669";
+  const cursorFill = isDark ? "rgba(56, 189, 248, 0.06)" : "rgba(2, 132, 199, 0.05)";
 
   return (
     <div className="surface-card p-5">

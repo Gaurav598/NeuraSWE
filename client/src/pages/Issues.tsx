@@ -18,6 +18,11 @@ import { StatusBadge } from "../components/StatusBadge";
 import type { GitHubIssue, Repository } from "../types";
 
 const PAGE_SIZE = 50;
+const ISSUE_STATES = [
+  { value: "open", label: "Open" },
+  { value: "closed", label: "Closed" },
+  { value: "all", label: "All" },
+] as const;
 
 export function Issues() {
   const navigate = useNavigate();
@@ -74,11 +79,13 @@ export function Issues() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="stagger-in flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-fg">Issues</h1>
+          <h1 className="text-2xl font-bold tracking-[-0.03em] text-fg sm:text-[28px]">
+            GitHub <span className="text-brand-gradient">Issues</span>
+          </h1>
           <p className="mt-1 text-sm text-muted">
-            Fetch GitHub issues, choose one, and launch an autonomous NeuraSWE run.
+            Select a GitHub issue and dispatch an autonomous NeuraSWE solve run.
           </p>
         </div>
         <button
@@ -101,9 +108,9 @@ export function Issues() {
 
       <div className="surface-card p-5">
         {reposLoading ? (
-          <div className="grid gap-4 lg:grid-cols-[minmax(240px,1fr)_160px_minmax(240px,360px)]">
+          <div className="grid gap-4 lg:grid-cols-[minmax(240px,1fr)_auto_minmax(220px,320px)]">
             <div className="h-10 animate-pulse rounded-xl bg-surface2" />
-            <div className="h-10 animate-pulse rounded-xl bg-surface2" />
+            <div className="h-10 w-44 animate-pulse rounded-xl bg-surface2" />
             <div className="h-10 animate-pulse rounded-xl bg-surface2" />
           </div>
         ) : !repos || repos.length === 0 ? (
@@ -121,9 +128,9 @@ export function Issues() {
           </div>
         ) : (
           <>
-            <div className="grid gap-4 lg:grid-cols-[minmax(240px,1fr)_160px_minmax(240px,360px)]">
+            <div className="grid items-end gap-4 lg:grid-cols-[minmax(240px,1fr)_auto_minmax(240px,340px)]">
               <label className="space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">
                   Repository
                 </span>
                 <select
@@ -132,7 +139,7 @@ export function Issues() {
                     setRepoId(event.target.value);
                     setPage(1);
                   }}
-                  className="input-dark w-full"
+                  className="input-dark w-full font-medium"
                 >
                   {readyRepos.map((repo) => (
                     <option key={repo.id} value={repo.id}>
@@ -149,26 +156,42 @@ export function Issues() {
                 </select>
               </label>
 
-              <label className="space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+              <div className="space-y-1.5">
+                <span className="block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">
                   State
                 </span>
-                <select
-                  value={state}
-                  onChange={(event) => {
-                    setState(event.target.value);
-                    setPage(1);
-                  }}
-                  className="input-dark w-full"
+                <div
+                  role="tablist"
+                  aria-label="Issue state"
+                  className="inline-flex h-[38px] items-center gap-1 rounded-xl border border-line bg-code p-1"
                 >
-                  <option value="open">Open</option>
-                  <option value="closed">Closed</option>
-                  <option value="all">All</option>
-                </select>
-              </label>
+                  {ISSUE_STATES.map((item) => {
+                    const active = state === item.value;
+                    return (
+                      <button
+                        key={item.value}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => {
+                          setState(item.value);
+                          setPage(1);
+                        }}
+                        className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+                          active
+                            ? "bg-surface text-fg shadow-sm ring-1 ring-line"
+                            : "text-muted hover:text-fg"
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
               <label className="space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">
                   Search current page
                 </span>
                 <div className="relative flex items-center">
@@ -196,8 +219,8 @@ export function Issues() {
             {selectedRepo && (
               <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line/70 pt-3.5 text-xs text-muted">
                 <span>
-                  Selected:{" "}
-                  <span className="font-mono font-medium text-fg">
+                  Repository:{" "}
+                  <span className="font-mono font-semibold text-fg">
                     {selectedRepo.owner}/{selectedRepo.name}
                   </span>
                 </span>
@@ -269,7 +292,7 @@ function IssuesBody({
     return (
       <div className="space-y-3">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="surface-card h-28 animate-pulse" />
+          <div key={i} className="surface-card skeleton-shimmer h-28" />
         ))}
       </div>
     );
@@ -280,7 +303,7 @@ function IssuesBody({
   if (issuesLoading) {
     return (
       <div className="surface-card flex flex-col items-center justify-center gap-2.5 p-12 text-center text-sm text-muted">
-        <Loader2 className="h-5 w-5 animate-spin text-indigo-600 dark:text-indigo-300" />
+        <Loader2 className="h-5 w-5 animate-spin text-fg" />
         Fetching GitHub issues…
       </div>
     );
@@ -305,16 +328,20 @@ function IssuesBody({
 
   return (
     <div className="space-y-3">
-      {issues.map((issue) => (
-        <div key={issue.number} className="surface-card surface-card-hover p-5">
+      {issues.map((issue, idx) => (
+        <div
+          key={issue.number}
+          style={{ ["--stagger-delay" as any]: `${Math.min(idx * 35, 280)}ms` }}
+          className="surface-card surface-card-hover stagger-in p-5"
+        >
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0 flex-1">
               <div className="mb-2 flex flex-wrap items-center gap-2">
-                <span className="rounded-md border border-line bg-code px-2 py-0.5 font-mono text-xs font-medium text-fg2">
+                <span className="rounded-md border border-line bg-code px-2 py-0.5 font-mono text-xs font-semibold text-fg2">
                   #{issue.number}
                 </span>
                 <span
-                  className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide ${
                     issue.state === "open"
                       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                       : "border-line bg-surface2 text-muted"
@@ -328,7 +355,7 @@ function IssuesBody({
                 {issue.title}
               </h2>
               {issue.body && (
-                <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">
+                <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-muted">
                   {issue.body}
                 </p>
               )}
@@ -365,7 +392,7 @@ function IssuesBody({
                 type="button"
                 onClick={() => onSolve(issue)}
                 disabled={selectedRepo.index_status !== "READY" || solvingIssue === issue.number}
-                className="btn-success"
+                className="btn-primary"
               >
                 {solvingIssue === issue.number ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

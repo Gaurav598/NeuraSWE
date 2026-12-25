@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { Fragment, type ComponentType } from "react";
 import {
   Bot,
   CheckCircle2,
@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { LiveStep, RunStatus, Step } from "../types";
+import { SpotlightCard } from "./SpotlightCard";
 
 const AGENTS: { name: string; role: string; icon: ComponentType<{ className?: string }> }[] = [
   { name: "Planner", role: "Strategy", icon: Compass },
@@ -44,76 +45,116 @@ export function AgentActivity({
   const states = buildAgentStates(steps, live, runStatus, hasPr);
   const completedCount = states.filter((s) => s.status === "complete").length;
   const activeCount = states.filter((s) => s.status === "executing").length;
-  const progressPct = Math.round((completedCount / AGENTS.length) * 100);
 
   return (
-    <div className="surface-card p-5">
+    <SpotlightCard className="p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-500/20 bg-indigo-500/10 text-indigo-600 dark:border-indigo-400/25 dark:bg-indigo-500/15 dark:text-indigo-300">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-sky-500/25 bg-sky-500/10 text-accentFg">
             <Bot className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-fg">Multi-agent activity</h3>
+            <h3 className="text-sm font-semibold text-fg">Multi-agent pipeline</h3>
             <p className="text-[11px] text-muted">
-              Live role transitions across the ReAct loop
+              Role transitions across planning, edits, verification & publishing
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2 text-[11px] font-medium">
           {activeCount > 0 && (
-            <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-indigo-700 dark:text-indigo-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/35 bg-sky-500/15 px-2.5 py-0.5 text-sky-700 dark:text-sky-300">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" />
               {activeCount} active
             </span>
           )}
-          <span className="rounded-full border border-line bg-surface2 px-2.5 py-0.5 text-fg2 tabular-nums">
+          <span className="rounded-full border border-line bg-surface2/80 px-2.5 py-0.5 font-mono text-fg2 tabular-nums">
             {completedCount}/{AGENTS.length} done
           </span>
         </div>
       </div>
 
-      {/* Pipeline progress track */}
-      <div className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-surface2">
-        <div
-          className={`h-full rounded-full transition-all duration-300 ${
-            runStatus === "SOLVED"
-              ? "bg-emerald-500"
-              : runStatus === "FAILED"
-                ? "bg-rose-500"
-                : runStatus === "TIMEOUT"
-                  ? "bg-amber-500"
-                  : "bg-indigo-500"
-          }`}
-          style={{ width: `${progressPct}%` }}
-        />
+      {/* Animated energy-beam horizontal stage stepper */}
+      <div className="mb-4 hidden items-center rounded-xl border border-line/80 bg-code/85 px-4 py-3 sm:flex">
+        {states.map((agent, idx) => {
+          const done = agent.status === "complete";
+          const running = agent.status === "executing";
+          const nextActive = idx < states.length - 1 && states[idx + 1].status !== "waiting";
+          return (
+            <Fragment key={agent.name}>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <span
+                  className={`relative flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-semibold transition-all duration-300 ${
+                    done
+                      ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-600 shadow-[0_0_12px_rgba(16,185,129,0.28)] dark:text-emerald-400"
+                      : running
+                        ? "border-sky-400/60 bg-sky-500/20 text-sky-600 shadow-[0_0_16px_rgba(56,189,248,0.45)] dark:text-sky-300"
+                        : "border-line bg-surface text-subtle"
+                  }`}
+                >
+                  {running && (
+                    <span className="absolute inset-0 animate-ping rounded-full bg-sky-400/35" />
+                  )}
+                  {done ? (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  ) : running ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    idx + 1
+                  )}
+                </span>
+                <span
+                  className={`text-[11px] font-medium transition-colors ${
+                    done ? "text-fg" : running ? "text-accentFg" : "text-muted"
+                  }`}
+                >
+                  {agent.name}
+                </span>
+              </div>
+              {idx < states.length - 1 && (
+                <div className="mx-2 h-[2px] flex-1 overflow-hidden rounded-full bg-line">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      done && nextActive
+                        ? "beam-track w-full bg-gradient-to-r from-emerald-500/75 to-sky-400/75"
+                        : done
+                          ? "w-1/2 bg-sky-400/60"
+                          : "w-0"
+                    }`}
+                  />
+                </div>
+              )}
+            </Fragment>
+          );
+        })}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-        {states.map((agent) => {
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 2xl:grid-cols-3">
+        {states.map((agent, idx) => {
           const Icon = agent.icon;
           const cardStyle =
             agent.status === "executing"
-              ? "border-indigo-500/40 bg-indigo-500/[0.06] shadow-glow dark:border-indigo-400/40 dark:bg-indigo-500/[0.08]"
+              ? "border-sky-400/45 bg-sky-500/[0.08] shadow-glow"
               : agent.status === "complete"
-                ? "border-emerald-500/30 bg-emerald-500/[0.04] dark:border-emerald-500/25 dark:bg-emerald-500/[0.05]"
-                : "border-line/80 bg-code/70";
+                ? "border-emerald-500/25 bg-emerald-500/[0.04] hover:border-emerald-400/45"
+                : "border-line/70 bg-code/60";
           const iconStyle =
             agent.status === "executing"
-              ? "bg-indigo-500/15 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300"
+              ? "bg-sky-500/20 text-accentFg"
               : agent.status === "complete"
-                ? "bg-emerald-500/15 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300"
+                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                 : "bg-surface2 text-subtle";
           const statusLabel =
             agent.status === "executing"
-              ? "text-indigo-600 dark:text-indigo-300"
+              ? "text-accentFg"
               : agent.status === "complete"
-                ? "text-emerald-700 dark:text-emerald-400"
-                : "text-muted";
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-subtle";
 
           return (
             <div
               key={agent.name}
-              className={`min-w-0 overflow-hidden rounded-xl border p-3.5 transition-all duration-150 ${cardStyle}`}
+              style={{ ["--stagger-delay" as any]: `${idx * 45}ms` }}
+              className={`stagger-in min-w-0 overflow-hidden rounded-xl border p-3.5 transition-all duration-200 hover:-translate-y-[1px] ${cardStyle}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -144,7 +185,7 @@ export function AgentActivity({
           );
         })}
       </div>
-    </div>
+    </SpotlightCard>
   );
 }
 
@@ -230,12 +271,10 @@ function buildAgentStates(
 
 function StatusIcon({ status }: { status: AgentState["status"] }) {
   if (status === "complete") {
-    return <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />;
+    return <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500 dark:text-emerald-400" />;
   }
   if (status === "executing") {
-    return (
-      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600 dark:text-indigo-300" />
-    );
+    return <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accentFg" />;
   }
   return <CircleDashed className="h-4 w-4 shrink-0 text-subtle" />;
 }

@@ -87,12 +87,12 @@ export function RunDetail() {
 
   if (isLoading || !run) {
     return (
-      <div className="space-y-4">
-        <div className="h-5 w-28 animate-pulse rounded bg-surface2" />
-        <div className="surface-card h-40 animate-pulse" />
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.95fr)]">
-          <div className="surface-card h-72 animate-pulse" />
-          <div className="surface-card h-72 animate-pulse" />
+      <div className="space-y-5">
+        <div className="skeleton-shimmer h-5 w-28 rounded" />
+        <div className="surface-card skeleton-shimmer h-44" />
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.95fr)]">
+          <div className="surface-card skeleton-shimmer h-72" />
+          <div className="surface-card skeleton-shimmer h-72" />
         </div>
       </div>
     );
@@ -129,19 +129,19 @@ export function RunDetail() {
         ? "bg-rose-500"
         : displayStatus === "TIMEOUT"
           ? "bg-amber-500"
-          : "bg-indigo-500";
+          : "bg-blue-500";
 
   return (
     <div className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/runs"
-          className="inline-flex items-center gap-2 text-sm font-medium text-muted transition hover:text-fg"
+          className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-fg"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to runs
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to runs
         </Link>
         {isLive && (
-          <span className="inline-flex items-center gap-2 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-700 dark:text-indigo-200">
+          <span className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-700 dark:text-blue-200">
             <Radio
               className={`h-3.5 w-3.5 ${connected ? "text-emerald-500 dark:text-emerald-400" : "text-muted"}`}
             />
@@ -157,7 +157,7 @@ export function RunDetail() {
         </div>
       )}
 
-      {/* Hero header with semantic status accent bar */}
+      {/* Flagship Hero Card with unified hairline-divided telemetry bar */}
       <div className="surface-card relative overflow-hidden">
         <div className={`h-[3px] w-full ${statusBarClass}`} />
         <div className="p-6">
@@ -165,14 +165,14 @@ export function RunDetail() {
             <div className="min-w-0 flex-1 space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={displayStatus} />
-                <span className="rounded-full border border-line bg-surface2 px-2.5 py-0.5 font-mono text-xs font-medium text-fg2">
+                <span className="rounded-md border border-line bg-surface2 px-2 py-0.5 font-mono text-[11px] font-semibold text-fg2">
                   {issueLabel}
                 </span>
-                <span className="rounded-full border border-line bg-code px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-muted">
+                <span className="rounded-md border border-line bg-code px-2 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-wide text-muted">
                   {run.source === "jira" ? "Jira" : "GitHub"}
                 </span>
               </div>
-              <h1 className="break-words text-xl font-semibold tracking-tight text-fg sm:text-2xl">
+              <h1 className="break-words text-xl font-bold tracking-[-0.025em] text-fg sm:text-2xl">
                 {run.issue_title}
               </h1>
             </div>
@@ -185,7 +185,7 @@ export function RunDetail() {
                   rel="noreferrer"
                   className="btn-secondary"
                 >
-                  <ExternalLink className="h-3.5 w-3.5" /> Source issue
+                  <ExternalLink className="h-3.5 w-3.5" /> Source
                 </a>
               )}
               {run.pr_url && (
@@ -248,45 +248,49 @@ export function RunDetail() {
               )}
             </div>
           </div>
+        </div>
 
-          {/* Metric strip */}
-          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-line/70 pt-5 sm:grid-cols-3 lg:grid-cols-5">
-            <MetaChip
-              icon={<Cpu className="h-3.5 w-3.5" />}
-              label="Model"
-              value={run.model || "—"}
-              mono
-            />
-            <MetaChip
-              icon={<Footprints className="h-3.5 w-3.5" />}
-              label="Steps"
-              value={String(visibleStepCount)}
-            />
-            <MetaChip
-              icon={<Clock className="h-3.5 w-3.5" />}
-              label="Duration"
-              value={displayDuration}
-              live={isLive}
-            />
-            <MetaChip
-              icon={<FlaskConical className="h-3.5 w-3.5" />}
-              label="Baseline tests"
-              value={formatTests(run.baseline_tests)}
-              tone={testTone(run.baseline_tests)}
-            />
-            <MetaChip
-              icon={<FlaskConical className="h-3.5 w-3.5" />}
-              label="Final tests"
-              value={formatTests(run.final_tests)}
-              tone={testTone(run.final_tests)}
-            />
-          </div>
+        {/* Hairline-divided 5-column telemetry bar */}
+        <div className="grid grid-cols-2 divide-y divide-line border-t border-line bg-code/55 sm:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+          <TelemetryCell
+            icon={<Cpu className="h-3.5 w-3.5" />}
+            label="Model"
+            value={run.model || "—"}
+            mono
+          />
+          <TelemetryCell
+            icon={<Footprints className="h-3.5 w-3.5" />}
+            label="Steps"
+            value={String(visibleStepCount)}
+            mono
+          />
+          <TelemetryCell
+            icon={<Clock className="h-3.5 w-3.5" />}
+            label="Duration"
+            value={displayDuration}
+            live={isLive}
+            mono
+          />
+          <TelemetryCell
+            icon={<FlaskConical className="h-3.5 w-3.5" />}
+            label="Baseline tests"
+            value={formatTests(run.baseline_tests)}
+            tone={testTone(run.baseline_tests)}
+            mono
+          />
+          <TelemetryCell
+            icon={<FlaskConical className="h-3.5 w-3.5" />}
+            label="Final tests"
+            value={formatTests(run.final_tests)}
+            tone={testTone(run.final_tests)}
+            mono
+          />
         </div>
       </div>
 
       {/* Main balanced 2-column workspace */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.95fr)]">
-        {/* Primary column: Agent Activity + Reasoning Trace */}
+        {/* Primary column: Agent Pipeline + Reasoning Trace */}
         <div className="min-w-0 space-y-6">
           <AgentActivity
             steps={run.steps}
@@ -300,7 +304,7 @@ export function RunDetail() {
               <div>
                 <h3 className="text-sm font-semibold text-fg">Reasoning trace</h3>
                 <p className="text-[11px] text-muted">
-                  Step-by-step THINK → ACT → OBSERVE trajectory
+                  Numbered THINK → ACT → OBSERVE execution trajectory
                 </p>
               </div>
               <span className="rounded-full border border-line bg-surface2 px-2.5 py-0.5 font-mono text-[11px] font-medium text-fg2 tabular-nums">
@@ -311,15 +315,15 @@ export function RunDetail() {
           </div>
         </div>
 
-        {/* Secondary column: Error + Issue Brief + Files + Diff */}
-        <div className="min-w-0 space-y-6 xl:sticky xl:top-6 xl:self-start">
+        {/* Secondary inspector rail */}
+        <div className="min-w-0 space-y-6 xl:sticky xl:top-20 xl:self-start">
           {run.error_message && (
-            <div className="rounded-2xl border border-rose-500/30 bg-rose-500/[0.07] p-5 dark:border-rose-500/35 dark:bg-rose-500/10">
+            <div className="rounded-2xl border border-rose-500/30 bg-rose-500/[0.06] p-5 dark:border-rose-500/35 dark:bg-rose-500/10">
               <div className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-rose-700 dark:text-rose-200">
                 <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-300" />
                 Failure reason
               </div>
-              <div className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-rose-500/20 bg-surface/80 p-3 font-mono text-xs leading-relaxed text-rose-900 dark:bg-code/80 dark:text-rose-100/90">
+              <div className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-rose-500/20 bg-surface/90 p-3 font-mono text-xs leading-relaxed text-rose-900 dark:bg-code/85 dark:text-rose-100/90">
                 {run.error_message}
               </div>
             </div>
@@ -331,7 +335,7 @@ export function RunDetail() {
                 <GitBranch className="h-4 w-4 text-muted" />
                 Issue description
               </div>
-              <div className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-code p-3.5 text-xs leading-relaxed text-fg2">
+              <div className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-code p-3.5 text-xs leading-relaxed text-fg2">
                 {run.issue_body}
               </div>
             </div>
@@ -351,7 +355,7 @@ export function RunDetail() {
           </div>
 
           <div className="surface-card p-5">
-            <h3 className="mb-3 text-sm font-semibold text-fg">Diff</h3>
+            <h3 className="mb-3 text-sm font-semibold text-fg">Patch diff</h3>
             <DiffViewer diff={diff} />
           </div>
         </div>
@@ -360,7 +364,7 @@ export function RunDetail() {
   );
 }
 
-function MetaChip({
+function TelemetryCell({
   icon,
   label,
   value,
@@ -376,7 +380,7 @@ function MetaChip({
   tone?: "success" | "danger" | "neutral";
 }) {
   const valueTone = live
-    ? "text-indigo-600 dark:text-indigo-300"
+    ? "text-blue-600 dark:text-blue-300"
     : tone === "success"
       ? "text-emerald-700 dark:text-emerald-300"
       : tone === "danger"
@@ -384,19 +388,19 @@ function MetaChip({
         : "text-fg";
 
   return (
-    <div className="min-w-0 rounded-xl border border-line/80 bg-code/80 px-3.5 py-2.5">
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+    <div className="min-w-0 px-5 py-3.5">
+      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
         {icon}
         <span className="truncate">{label}</span>
       </div>
       <div
-        className={`mt-1 flex items-center gap-1.5 truncate text-xs font-semibold tabular-nums ${valueTone} ${
+        className={`mt-1.5 flex items-center gap-1.5 truncate text-[13px] font-semibold tabular-nums ${valueTone} ${
           mono ? "font-mono" : ""
         }`}
         title={value}
       >
         {live && (
-          <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-indigo-500 dark:bg-indigo-400" />
+          <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-blue-500 dark:bg-blue-400" />
         )}
         <span className="truncate">{value}</span>
       </div>

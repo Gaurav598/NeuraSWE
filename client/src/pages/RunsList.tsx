@@ -1,7 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, GitPullRequest, Inbox, Square, Trash2 } from "lucide-react";
+import { AlertTriangle, GitPullRequest, Inbox, Search, Square, Trash2, X } from "lucide-react";
 import { deleteFailedRuns, deleteRun, stopActiveRuns, stopRun, useRuns } from "../api/client";
 import { useConfirm } from "../components/ConfirmDialog";
 import { useToast } from "../components/Toast";
@@ -10,10 +10,18 @@ import { formatRunDuration, useNow } from "../hooks/useElapsed";
 import { useLiveRunsSummary } from "../socket/useSocket";
 import type { RunStatus } from "../types";
 
-const STATUSES: (RunStatus | "")[] = ["", "QUEUED", "RUNNING", "SOLVED", "FAILED", "TIMEOUT"];
+const STATUS_TABS: { value: RunStatus | ""; label: string }[] = [
+  { value: "", label: "All" },
+  { value: "RUNNING", label: "Running" },
+  { value: "QUEUED", label: "Queued" },
+  { value: "SOLVED", label: "Solved" },
+  { value: "FAILED", label: "Failed" },
+  { value: "TIMEOUT", label: "Timeout" },
+];
 
 export function RunsList() {
   const [status, setStatus] = useState<string>("");
+  const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [actionError, setActionError] = useState<string | null>(null);
   const queryClient = useQueryClient();
@@ -31,6 +39,19 @@ export function RunsList() {
   );
   const livePatches = useLiveRunsSummary(hasActiveRuns, refreshRuns);
   const nowMs = useNow(hasActiveRuns);
+
+  const visibleItems = useMemo(() => {
+    const items = data?.items ?? [];
+    const needle = query.trim().toLowerCase();
+    if (!needle) return items;
+    return items.filter(
+      (r) =>
+        (r.issue_title || "").toLowerCase().includes(needle) ||
+        (r.model || "").toLowerCase().includes(needle) ||
+        String(r.issue_number).includes(needle) ||
+        (r.external_issue_key || "").toLowerCase().includes(needle)
+    );
+  }, [data?.items, query]);
 
   const stopOne = useMutation({
     mutationFn: stopRun,
@@ -97,18 +118,20 @@ export function RunsList() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="stagger-in flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-fg">Runs</h1>
+            <h1 className="text-2xl font-bold tracking-[-0.03em] text-fg sm:text-[28px]">
+              Agent <span className="text-brand-gradient">Runs</span>
+            </h1>
             {data && (
-              <span className="rounded-full border border-line bg-surface2 px-2.5 py-0.5 font-mono text-xs font-medium text-fg2 tabular-nums">
+              <span className="rounded-full border border-line bg-surface2/80 px-2.5 py-0.5 font-mono text-xs font-semibold text-fg2 tabular-nums">
                 {data.total}
               </span>
             )}
           </div>
           <p className="mt-1 text-sm text-muted">
-            Latest agent attempts, serving models, and pull request results.
+            Autonomous agent runs, serving models, live timing, and pull request outcomes.
           </p>
         </div>
 
@@ -154,21 +177,58 @@ export function RunsList() {
             <Trash2 className="h-3.5 w-3.5" />
             {deleteFailed.isPending ? "Deleting…" : "Delete failed"}
           </button>
-          <select
-            aria-label="Filter runs by status"
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(1);
-            }}
-            className="input-dark py-2 text-xs font-medium"
-          >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s || "All statuses"}
-              </option>
-            ))}
-          </select>
+        </div>
+      </div>
+
+      {/* Segmented status filter bar + quick filter */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          role="tablist"
+          aria-label="Filter runs by status"
+          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-line bg-surface p-1 shadow-[0_1px_1px_rgba(0,0,0,0.02)]"
+        >
+          {STATUS_TABS.map((tab) => {
+            const active = status === tab.value;
+            return (
+              <button
+                key={tab.label}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setStatus(tab.value);
+                  setPage(1);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                  active
+                    ? "bg-surface2 text-fg shadow-sm ring-1 ring-line"
+                    : "text-muted hover:text-fg"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative flex w-full items-center sm:w-64">
+          <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-subtle" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter issue, model, #…"
+            className="input-dark w-full py-1.5 pl-8 pr-7 text-xs"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear filter"
+              className="absolute right-2 rounded p-0.5 text-muted hover:text-fg"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -182,14 +242,14 @@ export function RunsList() {
       <div className="surface-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-[820px] w-full text-sm">
-            <thead className="border-b border-line bg-surface2/60 text-left text-[11px] font-semibold uppercase tracking-wider text-muted">
+            <thead className="border-b border-line bg-code/70 text-left text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">
               <tr>
-                <th className="px-5 py-3.5">Issue</th>
-                <th className="px-5 py-3.5">Status</th>
-                <th className="px-5 py-3.5">Steps</th>
-                <th className="px-5 py-3.5">Duration</th>
-                <th className="px-5 py-3.5">PR</th>
-                <th className="px-5 py-3.5 text-right">Action</th>
+                <th className="px-5 py-3">Issue</th>
+                <th className="px-5 py-3">Status</th>
+                <th className="px-5 py-3">Steps</th>
+                <th className="px-5 py-3">Duration</th>
+                <th className="px-5 py-3">PR</th>
+                <th className="px-5 py-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line/70">
@@ -197,12 +257,12 @@ export function RunsList() {
                 [0, 1, 2, 3].map((row) => (
                   <tr key={row}>
                     <td colSpan={6} className="px-5 py-4">
-                      <div className="h-5 w-full animate-pulse rounded-lg bg-surface2/80" />
+                      <div className="skeleton-shimmer h-5 w-full rounded-lg" />
                     </td>
                   </tr>
                 ))}
 
-              {data?.items.map((r) => {
+              {visibleItems.map((r, idx) => {
                 const live = livePatches[r.id];
                 const displayStatus = (live?.status || r.status) as RunStatus;
                 const isLive = displayStatus === "QUEUED" || displayStatus === "RUNNING";
@@ -219,21 +279,25 @@ export function RunsList() {
                     : `#${r.issue_number}`;
 
                 return (
-                  <tr key={r.id} className="transition hover:bg-surface2/55">
-                    <td className="max-w-[420px] px-5 py-3.5">
+                  <tr
+                    key={r.id}
+                    style={{ ["--stagger-delay" as any]: `${idx * 35}ms` }}
+                    className="stagger-in transition hover:bg-surface2/55"
+                  >
+                    <td className="max-w-[440px] px-5 py-3.5">
                       <Link
                         to={`/runs/${r.id}`}
                         className="group flex items-start gap-2"
                         title={`${keyLabel} · ${r.issue_title}`}
                       >
-                        <span className="mt-0.5 shrink-0 rounded-md border border-line bg-code px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted">
+                        <span className="mt-0.5 shrink-0 rounded-md border border-line bg-code px-1.5 py-0.5 font-mono text-[11px] font-semibold text-muted">
                           {keyLabel}
                         </span>
-                        <span className="line-clamp-2 font-medium leading-snug text-fg transition group-hover:text-accentFg">
+                        <span className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-fg transition group-hover:text-accentFg">
                           {r.issue_title || "Untitled issue"}
                         </span>
                       </Link>
-                      <div className="mt-1.5 flex items-center gap-2 pl-0.5 font-mono text-[11px] text-muted">
+                      <div className="mt-1.5 flex items-center gap-2 font-mono text-[11px] text-muted">
                         <span className="truncate">{r.model || "No model recorded"}</span>
                         <span className="text-subtle">·</span>
                         <span className="uppercase">{r.source === "jira" ? "Jira" : "GitHub"}</span>
@@ -242,13 +306,13 @@ export function RunsList() {
                     <td className="px-5 py-3.5 align-middle">
                       <StatusBadge status={displayStatus} />
                     </td>
-                    <td className="px-5 py-3.5 align-middle font-mono text-xs font-medium text-fg2 tabular-nums">
+                    <td className="px-5 py-3.5 align-middle font-mono text-xs font-semibold text-fg2 tabular-nums">
                       {displaySteps}
                     </td>
                     <td className="px-5 py-3.5 align-middle font-mono text-xs text-muted tabular-nums">
                       {isLive ? (
-                        <span className="inline-flex items-center gap-1.5 font-medium text-indigo-600 dark:text-indigo-300">
-                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-500 dark:bg-indigo-400" />
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-blue-600 dark:text-blue-300">
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-blue-500 dark:bg-blue-400" />
                           {displayDuration}
                         </span>
                       ) : (
@@ -261,7 +325,7 @@ export function RunsList() {
                           href={r.pr_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs font-medium text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-300"
+                          className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-300"
                         >
                           <GitPullRequest className="h-3 w-3" /> #{r.pr_number}
                         </a>
@@ -319,16 +383,18 @@ export function RunsList() {
                 );
               })}
 
-              {data && data.items.length === 0 && (
+              {data && visibleItems.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-5 py-12 text-center">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <Inbox className="h-5 w-5 text-subtle" />
-                      <p className="text-sm font-medium text-fg2">No runs found</p>
+                      <p className="text-sm font-medium text-fg2">No matching runs</p>
                       <p className="text-xs text-muted">
-                        {status
-                          ? `No runs currently match status ${status}.`
-                          : "Trigger a run from Issues or Repositories to see it here."}
+                        {query
+                          ? `No runs on this page match "${query}".`
+                          : status
+                            ? `No runs currently match status ${status}.`
+                            : "Trigger a run from Issues or Repositories to see it here."}
                       </p>
                     </div>
                   </td>

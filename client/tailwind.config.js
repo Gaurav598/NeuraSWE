@@ -18,7 +18,7 @@ export default {
         subtle: "rgb(var(--text-subtle) / <alpha-value>)",
         accent: "rgb(var(--accent) / <alpha-value>)",
         accentFg: "rgb(var(--accent-fg) / <alpha-value>)",
-        // Semantic aliases preserved for compatibility across existing utilities
+        mint: "rgb(var(--success) / <alpha-value>)",
         ink: "rgb(var(--bg-canvas) / <alpha-value>)",
         panel: "rgb(var(--bg-surface) / <alpha-value>)",
         panel2: "rgb(var(--bg-surface-2) / <alpha-value>)",
@@ -27,6 +27,7 @@ export default {
         observe: "rgb(var(--text-muted) / <alpha-value>)",
       },
       fontFamily: {
+        display: ["Space Grotesk", "Inter", "system-ui", "sans-serif"],
         sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
         mono: ["JetBrains Mono", "Menlo", "ui-monospace", "monospace"],
       },
